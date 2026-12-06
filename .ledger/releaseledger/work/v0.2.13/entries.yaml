@@ -1,0 +1,32 @@
+schema: releaseledger.entry-batch.v1
+operation: create
+schema_version: 1
+object_type: release_entry_batch
+release_version: v0.2.13
+git_base_ref: 0eb73efbe2d99810fd57deeb673ba18d019d5557
+git_base_sha: 0eb73efbe2d99810fd57deeb673ba18d019d5557
+git_head_ref: b7ae7593eb9f178e122f14b2d17812e3760cd294
+git_head_sha: b7ae7593eb9f178e122f14b2d17812e3760cd294
+include_merges: nontrivial
+entries:
+  - kind: added
+    summary: "Added optional MiMo speech synthesis with preset voices, reference voice cloning, and voice design"
+    status: accepted
+    source_refs:
+      - git:50c470312a0a2f63a936324cf2d8f2aab8bd0332
+    paths:
+      - README.md
+      - pyproject.toml
+      - tests/test_engine_registry.py
+      - tests/test_mimo_fake_sdk.py
+      - tests/test_mimosynth_engine.py
+      - tests/wheel_smoke.py
+      - voicerender/engines/base.py
+      - voicerender/engines/mimosynth.py
+      - voicerender/engines/registry.py
+    sources:
+      - git:50c470312a0a2f63a936324cf2d8f2aab8bd0332
+    prs: []
+    issues: []
+    contributors:
+      - "@holgern"

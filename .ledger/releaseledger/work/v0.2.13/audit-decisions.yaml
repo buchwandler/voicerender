@@ -1,0 +1,31 @@
+rows:
+  - sha: 50c470312a0a2f63a936324cf2d8f2aab8bd0332
+    inspected: true
+    inspected_paths:
+      - README.md
+      - pyproject.toml
+      - tests/test_engine_registry.py
+      - tests/test_mimo_fake_sdk.py
+      - tests/test_mimosynth_engine.py
+      - tests/wheel_smoke.py
+      - voicerender/engines/base.py
+      - voicerender/engines/mimosynth.py
+      - voicerender/engines/registry.py
+    observed_behavior: "Adds an optional MiMo engine for preset voices, reference cloning, and voice design via MimoSynth."
+    public_impact: public
+    decision: accepted
+    target_entry_key: null
+    target_entry_id: null
+    notes: ""
+    stale: false
+  - sha: b7ae7593eb9f178e122f14b2d17812e3760cd294
+    inspected: true
+    inspected_paths:
+      - .github/workflows/tests.yml
+    observed_behavior: "Extends CI checks for optional SDK isolation and wheel engine coverage to MimoSynth."
+    public_impact: internal
+    decision: internal
+    target_entry_key: null
+    target_entry_id: null
+    notes: ""
+    stale: false

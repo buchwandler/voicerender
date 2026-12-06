@@ -1,0 +1,70 @@
+schema_version: 1
+object_type: commit_audit_sheet
+versioning:
+  schema_version: 1
+  revision: 3
+release_version: v0.2.13
+git_base_ref: v0.2.12
+git_base_sha: 0eb73efbe2d99810fd57deeb673ba18d019d5557
+git_head_ref: HEAD
+git_head_sha: b7ae7593eb9f178e122f14b2d17812e3760cd294
+git_range: 0eb73efbe2d99810fd57deeb673ba18d019d5557..b7ae7593eb9f178e122f14b2d17812e3760cd294
+commit_count: 2
+rows:
+  - sha: 50c470312a0a2f63a936324cf2d8f2aab8bd0332
+    source_ref: git:50c470312a0a2f63a936324cf2d8f2aab8bd0332
+    short_sha: 50c4703
+    changed_paths:
+      - README.md
+      - pyproject.toml
+      - tests/test_engine_registry.py
+      - tests/test_mimo_fake_sdk.py
+      - tests/test_mimosynth_engine.py
+      - tests/wheel_smoke.py
+      - voicerender/engines/base.py
+      - voicerender/engines/mimosynth.py
+      - voicerender/engines/registry.py
+    stats:
+      files_changed: 9
+      insertions: 1034
+      deletions: 5
+    inspected: true
+    inspected_paths:
+      - README.md
+      - pyproject.toml
+      - tests/test_engine_registry.py
+      - tests/test_mimo_fake_sdk.py
+      - tests/test_mimosynth_engine.py
+      - tests/wheel_smoke.py
+      - voicerender/engines/base.py
+      - voicerender/engines/mimosynth.py
+      - voicerender/engines/registry.py
+    observed_behavior:
+      Adds an optional MiMo engine for preset voices, reference cloning,
+      and voice design via MimoSynth.
+    public_impact: public
+    decision: accepted
+    stale: false
+    evidence_subject: "feat: add support for mimosynth"
+    target_entry_id: entry-0001
+    notes: ""
+  - sha: b7ae7593eb9f178e122f14b2d17812e3760cd294
+    source_ref: git:b7ae7593eb9f178e122f14b2d17812e3760cd294
+    short_sha: b7ae759
+    changed_paths:
+      - .github/workflows/tests.yml
+    stats:
+      files_changed: 1
+      insertions: 3
+      deletions: 0
+    inspected: true
+    inspected_paths:
+      - .github/workflows/tests.yml
+    observed_behavior:
+      Extends CI checks for optional SDK isolation and wheel engine
+      coverage to MimoSynth.
+    public_impact: internal
+    decision: internal
+    stale: false
+    evidence_subject: "chore: ci"
+    notes: ""
