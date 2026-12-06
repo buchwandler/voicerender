@@ -53,6 +53,9 @@ _ENGINE_MODULES: dict[str, BuiltinEngineSpec] = {
     "kitten": BuiltinEngineSpec(
         "kittensynth", "voicerender.engines.kittensynth", "KittenSynthEngineAdapter"
     ),
+    "mimo": BuiltinEngineSpec(
+        "mimosynth", "voicerender.engines.mimosynth", "MimoSynthEngineAdapter", True
+    ),
     "kokoro": BuiltinEngineSpec(
         "pykokoro", "voicerender.engines.kokoro", "PyKokoroEngineAdapter", True
     ),
@@ -92,6 +95,7 @@ def normalize_engine_id(engine: str) -> str:
     normalized = engine.strip().casefold()
     aliases = {
         "chatterboxsynth": "chatterbox",
+        "mimosynth": "mimo",
         "pykokoro": "kokoro",
         "pipersynth": "piper",
         "phononsynth": "phonon",

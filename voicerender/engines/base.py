@@ -234,6 +234,7 @@ class EngineCapabilities:
     option_names: frozenset[str] = frozenset()
     supports_named_voices: bool = False
     supports_reference_voice: bool = False
+    supports_voice_design: bool = False
     supports_speakers: bool = False
     supports_pronunciation_overrides: bool = False
     pronunciation_alphabets: frozenset[str] = frozenset()

@@ -60,7 +60,7 @@ ADAPTER_MODULES = {
 def test_import_and_engine_listing_do_not_import_optional_sdks() -> None:
     script = r"""
 import builtins
-blocked = {"chatterboxsynth", "inflectsynth", "kittensynth", "phononsynth", "pykokoro", "pipersynth", "pocketsynth", "soprosynth", "supertonicsynth", "qwen3synth"}
+blocked = {"chatterboxsynth", "inflectsynth", "kittensynth", "phononsynth", "pykokoro", "pipersynth", "pocketsynth", "soprosynth", "supertonicsynth", "qwen3synth", "mimosynth"}
 seen = []
 original = builtins.__import__
 def guarded(name, *args, **kwargs):
@@ -77,7 +77,7 @@ assert not seen
     # Keep the subprocess isolated from SDKs that may already be imported by pytest.
     script = script.replace(
         "blocked_to_ids",
-        "{'chatterbox', 'inflect', 'kitten', 'kokoro', 'phonon', 'piper', 'pocket', 'sopro', 'supertonic', 'qwen3'}",
+        "{'chatterbox', 'inflect', 'kitten', 'kokoro', 'phonon', 'piper', 'pocket', 'sopro', 'supertonic', 'qwen3', 'mimo'}",
     )
     root = Path(__file__).resolve().parents[1]
     result = subprocess.run(
@@ -312,8 +312,10 @@ def _kitten_contract(**overrides: object) -> dict[str, object]:
 
 def test_registry_lists_eleven_engines_without_probing() -> None:
     listed = list_engines()
-    assert {item["id"] for item in listed} == ENGINE_IDS
-    assert {item["package"] for item in listed} == set(PACKAGES.values())
+    assert {item["id"] for item in listed} == ENGINE_IDS | {"mimo"}
+    assert {item["package"] for item in listed} == set(PACKAGES.values()) | {
+        "mimosynth"
+    }
     assert all("installed_version" in item for item in listed)
     by_id = {item["id"]: item for item in listed}
     assert by_id["sopro"]["supports_reference_voice"] is True
@@ -383,6 +385,7 @@ def test_all_engine_probes_use_public_api_without_loading_models(
             supports_preserve_silence_output_policy=True,
             say_as_interpretations=("characters",),
         )
+    adapter = get_adapter(engine)
     original = importlib.import_module
     calls: list[str] = []
 
@@ -394,7 +397,6 @@ def test_all_engine_probes_use_public_api_without_loading_models(
 
     monkeypatch.setattr(importlib, "import_module", fake_import)
 
-    adapter = get_adapter(engine)
     probe = adapter.probe_api()
     assert probe.compatible, probe
     assert probe.status == "ready"

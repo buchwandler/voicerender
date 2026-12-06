@@ -154,6 +154,7 @@ def main() -> None:
         "inflect",
         "kitten",
         "kokoro",
+        "mimo",
         "piper",
         "phonon",
         "pocket",
@@ -163,6 +164,7 @@ def main() -> None:
     }
     assert find_spec("chatterboxsynth") is None
     assert find_spec("qwen3synth") is None
+    assert find_spec("mimosynth") is None
     assert find_spec("phononsynth") is None
     listed_engines = list_engines()
     assert {item["id"] for item in listed_engines} == expected_engine_ids
@@ -177,6 +179,7 @@ def main() -> None:
         "phononsynth",
         "pocketsynth",
         "qwen3synth",
+        "mimosynth",
         "soprosynth",
         "supertonicsynth",
     }

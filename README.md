@@ -18,7 +18,21 @@ Install only the engine SDK you need:
 python -m pip install "voicerender[piper]"
 python -m pip install "voicerender[sopro]"
 python -m pip install "voicerender[phonon]"
+python -m pip install "voicerender[mimo]"
 ```
+
+The optional `mimo` engine uses MimoSynth for preset, reference clone and voice design requests. Configure credentials in MimoSynth or `MIMO_API_KEY`, never in a RenderProfile. Use the regular pay-as-you-go API for application integrations unless Xiaomi confirms Token Plan use is permitted. Token Plan rules restrict quota to programming tools and prohibit clearly non-coding scripts and custom backends.
+
+```bash
+voicerender profile create --engine mimo --target mimo-v2.5-tts --voice Chloe --language en-US \
+  --option 'instruction="Warm narration"' -o mimo-preset.renderprofile.toml
+voicerender profile create --engine mimo --target mimo-v2.5-tts-voiceclone --language en-US \
+  --reference-wav speaker.wav -o mimo-clone.renderprofile.toml
+voicerender profile create --engine mimo --target mimo-v2.5-tts-voicedesign --language en-US \
+  --option 'voice_description="A calm, warm narrator"' -o mimo-design.renderprofile.toml
+```
+
+Only use reference audio when you have permission to reproduce the voice. Set `connection_profile` as an engine option to select a MimoSynth configuration profile. Character measurement is informational and does not guarantee that a request fits the provider's context limit.
 
 For development from a checkout:
 
