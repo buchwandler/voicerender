@@ -223,6 +223,7 @@ jobs:
                       base_requirements.add(requirement.name.lower())
               engine_sdks = {
                   "chatterboxsynth",
+                  "mimosynth",
                   "inflectsynth", "kittensynth", "pykokoro", "pipersynth",
                   "pocketsynth", "soprosynth", "supertonicsynth",
                   "phononsynth",
@@ -267,6 +268,7 @@ jobs:
               "inflect",
               "kitten",
               "kokoro",
+              "mimo",
               "piper",
               "phonon",
               "pocket",
@@ -278,6 +280,7 @@ jobs:
           assert not any(
               name.split(".", 1)[0] in {
                   "chatterboxsynth",
+                  "mimosynth",
                   "inflectsynth", "kittensynth", "pykokoro", "pipersynth",
                   "pocketsynth", "soprosynth", "supertonicsynth", "utterplan",
                   "phononsynth",
