@@ -16,7 +16,12 @@ mimosynth = pytest.importorskip("mimosynth")
 
 def test_probe_discovery_and_registry():
     adapter = MimoSynthEngineAdapter()
-    assert adapter.probe_api().compatible
+    probe = adapter.probe_api()
+    assert probe.compatible
+    assert (
+        probe.details["request_api_contract"]["supports_request_measurement"] is False
+    )
+    assert adapter.capabilities().supports_request_measurement is False
     assert normalize_engine_id("mimosynth") == "mimo"
     targets = adapter.discover(CatalogRequest())
     assert {t.id for t in targets} == set(mimosynth.TTS_MODELS)
@@ -79,9 +84,14 @@ def test_exact_text_measure_and_result():
     session = MimoSynthSession(mimosynth, Synth(), selection)
     request = SpeechRequest(id="x", text="  Hello!\n", language="en")
     measure = session.measure(request)
-    assert (
-        measure.unit == "unknown" and measure.fits is None and measure.maximum is None
-    )
+    assert measure.unit == "unknown"
+    assert measure.amount is None
+    assert measure.maximum is None
+    assert measure.fits is None
+    assert measure.details["native_amount"] == len(request.text)
+    assert measure.details["native_unit"] == "characters"
+    assert measure.details["provider_limit_known"] is False
+    assert measure.details["authoritative"] is False
     result = session.synthesize(request)
     assert result.sample_rate == 24000 and result.audio.dtype == np.float32
     assert all(

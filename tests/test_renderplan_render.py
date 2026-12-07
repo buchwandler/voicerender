@@ -51,6 +51,7 @@ from voicerender.errors import (
     EngineBackendError,
     PlanError,
     RenderEventCallbackError,
+    SpeechRequestTooLongError,
     UnsupportedSynthesisFeatureError,
 )
 from voicerender.events import RenderEvent, RenderEventKind
@@ -110,7 +111,8 @@ class _Adapter:
     id = _ENGINE_ID
     package_name = _ENGINE_ID
 
-    def __init__(self) -> None:
+    def __init__(self, *, supports_request_measurement: bool = True) -> None:
+        self.supports_request_measurement = supports_request_measurement
         self.open_count = 0
         self.close_count = 0
         self.measured_texts: list[str] = []
@@ -139,7 +141,10 @@ class _Adapter:
         return "1.0"
 
     def capabilities(self) -> EngineCapabilities:
-        return EngineCapabilities(id=self.id)
+        return EngineCapabilities(
+            id=self.id,
+            supports_request_measurement=self.supports_request_measurement,
+        )
 
     def resolve(
         self, request: EngineRequest
@@ -211,8 +216,10 @@ class _Adapter:
             self.close_count += 1
 
 
-def _install(monkeypatch: pytest.MonkeyPatch) -> _Adapter:
-    adapter = _Adapter()
+def _install(
+    monkeypatch: pytest.MonkeyPatch, *, supports_request_measurement: bool = True
+) -> _Adapter:
+    adapter = _Adapter(supports_request_measurement=supports_request_measurement)
     monkeypatch.setitem(_ADAPTERS, adapter.id, adapter)
     return adapter
 
@@ -458,6 +465,110 @@ def test_render_policy_must_match_deferred_preflight(
             output_dir=tmp_path / "mismatched-policy",
         )
     assert not (tmp_path / "mismatched-policy").exists()
+
+
+@pytest.mark.parametrize("persisted", (False, True), ids=("memory", "persisted"))
+def test_non_measuring_adapter_renders_without_remeasurement(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, persisted: bool
+) -> None:
+    adapter = _install(monkeypatch, supports_request_measurement=False)
+    plan = _plan("measurement unavailable")
+    report = _report(adapter, plan, tmp_path)
+
+    assert report.status == "ok"
+    assert adapter.open_count == 0
+    assert adapter.measured_texts == []
+
+    if persisted:
+        result = render_renderplan(
+            plan,
+            preflight=report,
+            output_dir=tmp_path / "rendered",
+            cache_dir=tmp_path / "cache",
+        )
+        assert not result.failed
+        assert result.manifest.complete
+        assert result.rendered_count == 1
+        fingerprint = result.execution_fingerprint[0]
+        assert fingerprint["capacity"] is None
+        assert fingerprint["request_measurement_supported"] is False
+    else:
+        result = render_renderplan_memory(plan, preflight=report)
+        assert result.selection_complete
+        assert result.rendered_count == 1
+
+    assert adapter.measured_texts == []
+    assert adapter.synthesized_texts == ["measurement unavailable"]
+    assert adapter.open_count == 1
+    assert adapter.close_count == 1
+
+
+@pytest.mark.parametrize("memory", (False, True), ids=("persisted", "memory"))
+def test_non_measuring_synthesis_too_long_returns_late_replan(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, memory: bool
+) -> None:
+    adapter = _install(monkeypatch, supports_request_measurement=False)
+    adapter.synthesis_error = SpeechRequestTooLongError(
+        "Provider rejected request context",
+        engine=adapter.id,
+        source="fake.provider_context",
+    )
+    plan = _plan("provider-limited request")
+    report = _report(adapter, plan, tmp_path)
+    recheck_path = tmp_path / "fresh-replan.toml"
+
+    if memory:
+        result = render_renderplan_memory(plan, preflight=report)
+    else:
+        result = render_renderplan(
+            plan,
+            preflight=report,
+            output_dir=tmp_path / "rendered-too-long",
+            cache_dir=tmp_path / "cache-too-long",
+            recheck_report_path=recheck_path,
+        )
+
+    assert result.failed
+    assert result.error_code == "preflight.replan"
+    assert result.error_type == "SpeechRequestTooLongError"
+    assert result.error == "Provider rejected request context"
+    assert result.fresh_preflight is not None
+    assert result.fresh_preflight.status == "replan"
+    check = result.fresh_preflight.checks[0]
+    assert check.status == "too_long"
+    assert check.metric == "unknown"
+    assert check.measured is None
+    assert check.maximum is None
+    assert check.source == "fake.provider_context"
+    assert "Provider rejected request context" in check.detail
+    assert result.fresh_preflight.replan[0].action == "split"
+    assert result.fresh_preflight.replan[0].reason == "capacity"
+    assert adapter.measured_texts == []
+    assert adapter.synthesized_texts == ["provider-limited request"]
+    if not memory:
+        assert load_preflight(recheck_path).status == "replan"
+        assert result.execution_fingerprint[0]["capacity"] is None
+        assert result.execution_fingerprint[0]["execution_status"] == "capacity_replan"
+
+
+def test_non_measuring_other_synthesis_errors_remain_engine_failures(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    adapter = _install(monkeypatch, supports_request_measurement=False)
+    adapter.synthesis_error = EngineBackendError(
+        "Provider backend unavailable", engine=adapter.id
+    )
+    plan = _plan("backend failure")
+    report = _report(adapter, plan, tmp_path)
+
+    result = render_renderplan_memory(plan, preflight=report)
+
+    assert result.failed
+    assert result.error_code == "synthesis.backend_error"
+    assert result.error_type == "EngineBackendError"
+    assert result.fresh_preflight is None
+    assert adapter.measured_texts == []
+    assert adapter.synthesized_texts == ["backend failure"]
 
 
 def test_render_executes_exact_requests_in_order_and_writes_numbered_manifest(

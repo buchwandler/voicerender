@@ -151,11 +151,16 @@ class MimoSynthSession:
             raise _error(exc, self.selection) from None
         return RequestMeasure(
             fits=None,
-            amount=native.amount,
+            amount=None,
             maximum=None,
             unit="unknown",
             source=native.source,
-            details={"native_unit": native.unit, "provider_limit_known": False},
+            details={
+                "native_amount": native.amount,
+                "native_unit": native.unit,
+                "provider_limit_known": False,
+                "authoritative": False,
+            },
         )
 
     def synthesize(self, request: SpeechRequest) -> RenderedSpeech:
@@ -238,6 +243,7 @@ class MimoSynthEngineAdapter:
             },
             expected_api_version=1,
             require_explicit_contract=True,
+            contract_fields=("supports_request_measurement",),
         )
         if not probe.compatible:
             return probe
@@ -288,7 +294,7 @@ class MimoSynthEngineAdapter:
             supports_named_voices=True,
             supports_reference_voice=True,
             supports_voice_design=True,
-            supports_request_measurement=True,
+            supports_request_measurement=False,
             supports_synthesis_request=True,
         )
 

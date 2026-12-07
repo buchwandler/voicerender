@@ -122,7 +122,14 @@ def preflight_render_plan(
                     item.binding, language=item.language
                 )
                 adapter = get_adapter(selection.engine)
-                session_key = _session_compatibility_key(adapter, selection)
+                supports_measurement = (
+                    adapter.capabilities().supports_request_measurement
+                )
+                session_key = (
+                    _session_compatibility_key(adapter, selection)
+                    if supports_measurement
+                    else None
+                )
             except Exception as exc:  # noqa: BLE001 - Preflight must turn every binding failure into a reject check.
                 check = _error_check(item, segment_id, exc)
                 checks.append(check)
@@ -140,37 +147,33 @@ def preflight_render_plan(
                 )
                 continue
 
-            cached = sessions.acquire(session_key, selection)
-            if isinstance(cached, SessionOpenFailure):
-                check = _error_check(item, segment_id, cached.error)
-                checks.append(check)
-                progress_tracker.advance()
-                emit_render_event(
-                    on_event,
-                    _preflight_progress_event(
-                        RenderEventKind.PREFLIGHT_ITEM_FINISHED,
-                        progress_tracker,
-                        plan_id=plan_id,
-                        segment_number=item.number,
-                        segment_id=segment_id,
-                        status=check.status,
-                    ),
-                )
-                continue
-
-            try:
-                measured = cached.measure(request)
-            except Exception as exc:  # noqa: BLE001 - Adapter measurement failures require centralized classification.
-                outcome = classify_measurement(exc)
+            if supports_measurement:
+                assert session_key is not None
+                cached = sessions.acquire(session_key, selection)
+                if isinstance(cached, SessionOpenFailure):
+                    check = _error_check(item, segment_id, cached.error)
+                else:
+                    try:
+                        measured = cached.measure(request)
+                    except Exception as exc:  # noqa: BLE001 - Adapter measurement failures require centralized classification.
+                        outcome = classify_measurement(exc)
+                    else:
+                        outcome = classify_measurement(measured)
+                    check = _measurement_check(
+                        item,
+                        segment_id,
+                        outcome,
+                        deferred_capability=conversion.deferred_capability,
+                        deferred_control_count=conversion.deferred_control_count,
+                    )
             else:
-                outcome = classify_measurement(measured)
-            check = _measurement_check(
-                item,
-                segment_id,
-                outcome,
-                deferred_capability=conversion.deferred_capability,
-                deferred_control_count=conversion.deferred_control_count,
-            )
+                check = _measurement_not_supported_check(
+                    item,
+                    segment_id,
+                    adapter.id,
+                    deferred_capability=conversion.deferred_capability,
+                    deferred_control_count=conversion.deferred_control_count,
+                )
             checks.append(check)
             progress_tracker.advance()
             emit_render_event(
@@ -384,6 +387,36 @@ def preflight_summary(report: PreflightReport, output: str | Path) -> dict[str, 
         "failure_groups": list(preflight_failure_groups(report)),
         "check_details": preflight_check_details(report),
     }
+
+
+def _measurement_not_supported_check(
+    item: SpeechItem,
+    segment_id: str,
+    engine_id: str,
+    *,
+    deferred_capability: str | None = None,
+    deferred_control_count: int = 0,
+) -> PreflightCheck:
+    detail = (
+        f"Engine {engine_id!r} does not expose authoritative request-capacity "
+        "measurement; binding, request semantics, API compatibility, and "
+        "supported controls were validated, but provider fit was not verified."
+    )
+    if deferred_capability is not None and deferred_control_count:
+        detail += (
+            f"; Deferred {deferred_control_count} emphasis control(s) to "
+            f"{deferred_capability}; pending composition (not applied by VoiceRender)."
+        )
+    return PreflightCheck(
+        segment_number=item.number,
+        segment_id=segment_id,
+        status="ok",
+        metric="unknown",
+        measured=None,
+        maximum=None,
+        source="voicerender.preflight.measurement_not_supported",
+        detail=detail,
+    )
 
 
 def _measurement_check(

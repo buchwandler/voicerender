@@ -42,6 +42,7 @@ from .errors import (
     ArtifactError,
     PlanError,
     RenderEventCallbackError,
+    SpeechRequestTooLongError,
     UnsupportedSynthesisFeatureError,
 )
 from .events import RenderEvent, RenderEventCallback, RenderEventKind, emit_render_event
@@ -108,6 +109,7 @@ class _PreparedSpeech:
     segment_id: str
     cache_key: str
     session_key: str
+    supports_request_measurement: bool
     execution_fingerprint: dict[str, Any]
 
 
@@ -362,7 +364,11 @@ def _synthesize_prepared_speech(
 
 
 def _measurement_failure(
-    plan: RenderPlan, current: _PreparedSpeech, outcome: MeasurementOutcome
+    plan: RenderPlan,
+    current: _PreparedSpeech,
+    outcome: MeasurementOutcome,
+    *,
+    original_error: SpeechRequestTooLongError | None = None,
 ) -> _RenderFailure:
     item = current.item
     fresh = (
@@ -371,7 +377,12 @@ def _measurement_failure(
         else None
     )
     return _RenderFailure(
-        outcome.error or "Immediate renderer remeasurement did not return an exact fit",
+        outcome.error
+        or (
+            str(original_error)
+            if original_error is not None
+            else "Immediate renderer remeasurement did not return an exact fit"
+        ),
         fresh_preflight=fresh,
         error_code=(
             "preflight.replan"
@@ -383,6 +394,14 @@ def _measurement_failure(
         error_segment_number=item.number,
         error_segment_id=current.segment_id,
         error_engine=current.selection.engine,
+        error_type=(
+            type(original_error).__name__ if original_error is not None else None
+        ),
+        error_diagnostic=(
+            _capture_exception_diagnostic(original_error)
+            if original_error is not None
+            else None
+        ),
     )
 
 
@@ -417,20 +436,32 @@ def _execute_prepared_speech(
         )
         return _SpeechExecution(None, None, None, failure)
 
-    outcome = _measure_prepared_speech(current, session)
-    if outcome.disposition is not PreflightDisposition.OK:
+    outcome = None
+    if current.supports_request_measurement:
+        outcome = _measure_prepared_speech(current, session)
+        if outcome.disposition is not PreflightDisposition.OK:
+            return _SpeechExecution(
+                session,
+                outcome,
+                None,
+                _measurement_failure(plan, current, outcome),
+            )
+    try:
+        synthesis = _synthesize_prepared_speech(current, session)
+    except SpeechRequestTooLongError as exc:
+        classified = classify_measurement(exc)
+        outcome = MeasurementOutcome(
+            classified.disposition,
+            measurement=classified.measurement,
+            error=str(exc) or classified.error,
+        )
         return _SpeechExecution(
             session,
             outcome,
             None,
-            _measurement_failure(plan, current, outcome),
+            _measurement_failure(plan, current, outcome, original_error=exc),
         )
-    return _SpeechExecution(
-        session,
-        outcome,
-        _synthesize_prepared_speech(current, session),
-        None,
-    )
+    return _SpeechExecution(session, outcome, synthesis, None)
 
 
 def _capture_exception_diagnostic(error: BaseException) -> dict[str, object]:
@@ -700,7 +731,10 @@ def render_renderplan(
                             sessions,
                             context=item_context,
                         )
-                        if execution.outcome is not None:
+                        if (
+                            execution.outcome is not None
+                            and current.supports_request_measurement
+                        ):
                             fingerprint["capacity"] = _measurement_fingerprint(
                                 execution.outcome
                             )
@@ -709,6 +743,8 @@ def render_renderplan(
                             fingerprint["execution_status"] = (
                                 "session_open_failed"
                                 if execution.session is None
+                                else "capacity_replan"
+                                if execution.failure.error_code == "preflight.replan"
                                 else "remeasurement_failed"
                             )
                             execution_fingerprints[key] = (
@@ -1358,6 +1394,9 @@ def _prepare_speech(
         request = conversion.request
         selection = engine_selection_from_binding(item.binding, language=item.language)
         adapter = get_adapter(selection.engine)
+        supports_request_measurement = (
+            adapter.capabilities().supports_request_measurement
+        )
         session_key = _session_compatibility_key(adapter, selection)
         adapter_version = adapter.version()
         api_probe = json_value(
@@ -1390,6 +1429,7 @@ def _prepare_speech(
             "voice": selection.voice,
             "speaker": selection.speaker,
             "options": dict(selection.options),
+            "request_measurement_supported": supports_request_measurement,
         }
         cache_key = digest(identity)
     except Exception as exc:
@@ -1403,6 +1443,7 @@ def _prepare_speech(
         segment_id=item.segment_id or item.computed_id(),
         cache_key=cache_key,
         session_key=session_key,
+        supports_request_measurement=supports_request_measurement,
         execution_fingerprint=execution_fingerprint,
     )
 

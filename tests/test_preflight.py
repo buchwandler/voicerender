@@ -88,7 +88,8 @@ class _Adapter:
     id = _ENGINE_ID
     package_name = _ENGINE_ID
 
-    def __init__(self) -> None:
+    def __init__(self, *, supports_request_measurement: bool = True) -> None:
+        self.supports_request_measurement = supports_request_measurement
         self.open_count = 0
         self.close_count = 0
         self.measured_texts: list[str] = []
@@ -112,7 +113,10 @@ class _Adapter:
         return "1.0"
 
     def capabilities(self) -> EngineCapabilities:
-        return EngineCapabilities(id=self.id)
+        return EngineCapabilities(
+            id=self.id,
+            supports_request_measurement=self.supports_request_measurement,
+        )
 
     def resolve(
         self, request: EngineRequest
@@ -184,8 +188,10 @@ class _Adapter:
             self.close_count += 1
 
 
-def _install(monkeypatch: pytest.MonkeyPatch) -> _Adapter:
-    adapter = _Adapter()
+def _install(
+    monkeypatch: pytest.MonkeyPatch, *, supports_request_measurement: bool = True
+) -> _Adapter:
+    adapter = _Adapter(supports_request_measurement=supports_request_measurement)
     monkeypatch.setitem(_ADAPTERS, adapter.id, adapter)
     return adapter
 
@@ -1122,6 +1128,76 @@ def test_kokoro_preflight_rejects_cross_language_voice_before_runtime_open(
     assert "AV_thorsten" in (report.checks[0].detail or "")
     if voice is None:
         assert "default voice is English" in (report.checks[0].detail or "")
+
+
+def test_validation_only_preflight_skips_session_and_reports_unknown_capacity(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    adapter = _install(monkeypatch, supports_request_measurement=False)
+    plan = _plan(
+        ("validation only", True, "sentence"),
+        ("not required", False, "sentence"),
+    )
+    item = replace(
+        plan.speech[0],
+        segment_id=None,
+        controls=(SpeechControl(start=0, end=3, name="emphasis", params={}),),
+    )
+    plan = replace(plan, flow=(item, *plan.speech[1:]), plan_id=None).with_identity()
+    output = tmp_path / "validation-only.preflight.toml"
+
+    report = preflight_render_plan(plan, output, emphasis_policy="defer-to-compose")
+
+    assert report.status == "ok"
+    assert len(report.checks) == 1
+    check = report.checks[0]
+    assert check.status == "ok"
+    assert check.metric == "unknown"
+    assert check.measured is None
+    assert check.maximum is None
+    assert check.source == "voicerender.preflight.measurement_not_supported"
+    assert "provider fit was not verified" in check.detail
+    assert "audiocompose.emphasis.gain.v1" in check.detail
+    assert "pending composition" in check.detail
+    assert adapter.open_count == 0
+    assert adapter.measured_texts == []
+    assert output.is_file()
+    persisted = load_preflight(output)
+    persisted.validate_against(plan)
+    assert persisted.checks == report.checks
+
+
+@pytest.mark.parametrize("invalid", ("binding", "control"))
+def test_validation_only_preflight_still_rejects_invalid_semantics(
+    monkeypatch: pytest.MonkeyPatch, invalid: str
+) -> None:
+    adapter = _install(monkeypatch, supports_request_measurement=False)
+    if invalid == "binding":
+        binding = {**_BINDING, "target_id": "missing-target"}
+    else:
+        binding = None
+    plan = _plan(("invalid semantics", True, "sentence"), binding=binding)
+    if invalid == "control":
+        item = replace(
+            plan.speech[0],
+            segment_id=None,
+            controls=(
+                SpeechControl(
+                    start=0,
+                    end=4,
+                    name="say_as",
+                    params={"interpret_as": "characters"},
+                ),
+            ),
+        )
+        plan = replace(plan, flow=(item,), plan_id=None).with_identity()
+
+    report = preflight_render_plan(plan)
+
+    assert report.status == "reject"
+    assert report.checks[0].status == "error"
+    assert adapter.open_count == 0
+    assert adapter.measured_texts == []
 
 
 def test_preflight_persists_all_fit_report_reuses_session_and_never_synthesizes(
