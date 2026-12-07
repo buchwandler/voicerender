@@ -1,0 +1,24 @@
+rows:
+  - sha: 10534b1c4f900c97d0e4a0eaca08cb9802fd03ad
+    inspected: true
+    inspected_paths:
+      - .ledger/releaseledger/data/ledgers/main/events/events.jsonl
+      - .ledger/releaseledger/data/ledgers/main/releases/v0.2.13/entries/entry-0002.md
+      - .ledger/releaseledger/data/ledgers/main/releases/v0.2.13/release.md
+      - README.md
+      - docs/changelog.md
+      - docs/index.md
+      - tests/test_mimo_fake_sdk.py
+      - tests/test_mimosynth_engine.py
+      - tests/test_preflight.py
+      - tests/test_renderplan_render.py
+      - voicerender/engines/mimosynth.py
+      - voicerender/preflight.py
+      - voicerender/renderplan_render.py
+    observed_behavior: "Preflight permits engines without authoritative capacity measurement, rendering proceeds without remeasurement, and oversized requests retain actionable replan diagnostics."
+    public_impact: public
+    decision: accepted
+    target_entry_key: null
+    target_entry_id: null
+    notes: ""
+    stale: false

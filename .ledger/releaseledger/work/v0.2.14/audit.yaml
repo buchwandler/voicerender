@@ -1,0 +1,41 @@
+schema_version: 1
+object_type: commit_audit_sheet
+versioning:
+  schema_version: 1
+  revision: 1
+release_version: v0.2.14
+git_base_ref: v0.2.13
+git_base_sha: 2a1c4e1bf2f7fc2d102f850476aaffe557870b39
+git_head_ref: HEAD
+git_head_sha: 10534b1c4f900c97d0e4a0eaca08cb9802fd03ad
+git_range: 2a1c4e1bf2f7fc2d102f850476aaffe557870b39..10534b1c4f900c97d0e4a0eaca08cb9802fd03ad
+commit_count: 1
+rows:
+  - sha: 10534b1c4f900c97d0e4a0eaca08cb9802fd03ad
+    source_ref: git:10534b1c4f900c97d0e4a0eaca08cb9802fd03ad
+    short_sha: 10534b1
+    changed_paths:
+      - .ledger/releaseledger/data/ledgers/main/events/events.jsonl
+      - .ledger/releaseledger/data/ledgers/main/releases/v0.2.13/entries/entry-0002.md
+      - .ledger/releaseledger/data/ledgers/main/releases/v0.2.13/release.md
+      - README.md
+      - docs/changelog.md
+      - docs/index.md
+      - tests/test_mimo_fake_sdk.py
+      - tests/test_mimosynth_engine.py
+      - tests/test_preflight.py
+      - tests/test_renderplan_render.py
+      - voicerender/engines/mimosynth.py
+      - voicerender/preflight.py
+      - voicerender/renderplan_render.py
+    stats:
+      files_changed: 13
+      insertions: 448
+      deletions: 69
+    inspected: false
+    inspected_paths: []
+    observed_behavior: ""
+    public_impact: unknown
+    decision: needs_review
+    stale: false
+    evidence_subject: "feat: fix mimo engine"

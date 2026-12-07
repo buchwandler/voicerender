@@ -1,0 +1,890 @@
+ .../data/ledgers/main/events/events.jsonl          |   1 +
+ .../main/releases/v0.2.13/entries/entry-0002.md    |  34 ++++++
+ .../data/ledgers/main/releases/v0.2.13/release.md  |   4 +-
+ README.md                                          |   6 +-
+ docs/changelog.md                                  |   4 +
+ docs/index.md                                      |   4 +-
+ tests/test_mimo_fake_sdk.py                        |  71 +++++++++++-
+ tests/test_mimosynth_engine.py                     |  18 +++-
+ tests/test_preflight.py                            |  84 ++++++++++++++-
+ tests/test_renderplan_render.py                    | 119 ++++++++++++++++++++-
+ voicerender/engines/mimosynth.py                   |  12 ++-
+ voicerender/preflight.py                           |  95 ++++++++++------
+ voicerender/renderplan_render.py                   |  65 ++++++++---
+ 13 files changed, 448 insertions(+), 69 deletions(-)
+
+diff --git a/.ledger/releaseledger/data/ledgers/main/events/events.jsonl b/.ledger/releaseledger/data/ledgers/main/events/events.jsonl
+index 6ac0e31..6d2d51f 100644
+--- a/.ledger/releaseledger/data/ledgers/main/events/events.jsonl
++++ b/.ledger/releaseledger/data/ledgers/main/events/events.jsonl
+@@ -97,3 +97,4 @@
+ {"data":{"row_count":2},"event":"audit.created","event_id":"event-0097","record_revisions":{"commit_audit_sheet":1},"release_version":"v0.2.13","schema_version":2}
+ {"data":{"updated_rows":2},"event":"audit.updated","event_id":"event-0098","record_revisions":{"commit_audit_sheet":2},"release_version":"v0.2.13","schema_version":2}
+ {"data":{"entry_ids":["entry-0001"],"synced_audit_rows":1},"event":"entry.batch_added","event_id":"event-0099","record_revisions":{"commit_audit_sheet":3,"entry:v0.2.13/entry-0001":1,"release:v0.2.13":3},"release_version":"v0.2.13","schema_version":2}
++{"data":{"kind":"fixed","status":"accepted"},"entry_id":"entry-0002","event":"entry.added","event_id":"event-0100","record_revisions":{"entry:v0.2.13/entry-0002":1,"release:v0.2.13":4},"release_version":"v0.2.13","schema_version":2}
+diff --git a/.ledger/releaseledger/data/ledgers/main/releases/v0.2.13/entries/entry-0002.md b/.ledger/releaseledger/data/ledgers/main/releases/v0.2.13/entries/entry-0002.md
+new file mode 100644
+index 0000000..2a3758c
+--- /dev/null
++++ b/.ledger/releaseledger/data/ledgers/main/releases/v0.2.13/entries/entry-0002.md
+@@ -0,0 +1,34 @@
++---
++schema_version: 2
++object_type: release_entry
++versioning:
++  schema_version: 1
++  revision: 1
++entry_id: entry-0002
++release_version: v0.2.13
++kind: fixed
++summary: Fixed MimoSynth rendering for engines without authoritative request measurement
++status: accepted
++audience: null
++scopes: []
++source_refs:
++  - tl:task-0064
++paths:
++  - voicerender/engines/mimosynth.py
++  - voicerender/preflight.py
++  - voicerender/renderplan_render.py
++  - tests/test_mimosynth_engine.py
++  - tests/test_mimo_fake_sdk.py
++  - tests/test_preflight.py
++  - tests/test_renderplan_render.py
++  - README.md
++  - docs/index.md
++  - docs/changelog.md
++issues: []
++prs: []
++sources: []
++contributors: []
++breaking: false
++internal: false
++order: 2
++---
+diff --git a/.ledger/releaseledger/data/ledgers/main/releases/v0.2.13/release.md b/.ledger/releaseledger/data/ledgers/main/releases/v0.2.13/release.md
+index 65387ca..466f146 100644
+--- a/.ledger/releaseledger/data/ledgers/main/releases/v0.2.13/release.md
++++ b/.ledger/releaseledger/data/ledgers/main/releases/v0.2.13/release.md
+@@ -3,7 +3,7 @@ schema_version: 2
+ object_type: release
+ versioning:
+   schema_version: 1
+-  revision: 3
++  revision: 4
+ version: v0.2.13
+ status: planned
+ history_state: curated
+@@ -16,7 +16,7 @@ changelog_file: null
+ boundary_ref: null
+ source_refs: []
+ source_count: null
+-entry_count: 1
++entry_count: 2
+ artifact_count: 0
+ git_base_ref: v0.2.12
+ git_base_sha: 0eb73efbe2d99810fd57deeb673ba18d019d5557
+diff --git a/README.md b/README.md
+index ece06b0..6896396 100644
+--- a/README.md
++++ b/README.md
+@@ -32,7 +32,7 @@ voicerender profile create --engine mimo --target mimo-v2.5-tts-voicedesign --la
+   --option 'voice_description="A calm, warm narrator"' -o mimo-design.renderprofile.toml
+ ```
+
+-Only use reference audio when you have permission to reproduce the voice. Set `connection_profile` as an engine option to select a MimoSynth configuration profile. Character measurement is informational and does not guarantee that a request fits the provider's context limit.
++Only use reference audio when you have permission to reproduce the voice. Set `connection_profile` as an engine option to select a MimoSynth configuration profile. MimoSynth's local character count is informational only. VoiceRender does not reinterpret it as model-token capacity or infer a MiMo token limit; provider context rejection may surface during synthesis as a late capacity replan.
+
+ For development from a checkout:
+
+@@ -139,7 +139,7 @@ voicerender render examples/plans/chapter.renderplan.toml \
+ voicerender inspect-manifest renders/narration/render-manifest.toml --json
+ ```
+
+-Install the selected engine extra before use. Model-asset behavior is engine-specific and delegated to its SDK; PhononSynth may download/install the selected model when a render session opens unless `--offline` is used with an existing cache. VoiceRender does not implement its own model downloads. Preflight reports `ok`, `replan`, or `reject` for each required speech occurrence. An `ok` report approves that exact RenderPlan under the observed renderer capability; rendering still remeasures each exact request immediately before synthesis. If fresh capacity no longer fits, VoiceRender stops before synthesis for that occurrence and returns a new same-plan/same-occurrence `replan` report; a session-open failure returns a fresh `reject` report. The CLI writes that report to `--recheck-report` when supplied. VoiceRender never creates a child plan, changes text, or adapts chunking. Every RenderPlan speech item maps to exactly one public `SpeechRequest` and one numbered WAV, in plan order; VoiceRender does not split, merge, normalize, or reorder requests. Incremental manifests remain valid when rendering fails partway through. Render results expose an execution fingerprint (VoiceRender/adapter versions, API-probe signature, synthesis identity, voice/options, and measured capacity) separately from `RenderPlan.plan_id`.
++Install the selected engine extra before use. Model-asset behavior is engine-specific and delegated to its SDK; PhononSynth may download/install the selected model when a render session opens unless `--offline` is used with an existing cache. VoiceRender does not implement its own model downloads. Preflight reports `ok`, `replan`, or `reject` for each required speech occurrence. Engines with authoritative request measurement receive capacity preflight; engines without it receive validation-only preflight, which checks bindings, request semantics, API compatibility, and supported controls but does not verify provider fit. Rendering remeasures exact requests only for measuring adapters; non-measuring adapters synthesize without unsupported remeasurement. A provider-side context rejection during synthesis returns a fresh same-plan/same-occurrence `replan` report with action `split` and reason `capacity`; a session-open failure returns a fresh `reject` report. The CLI writes recheck reports to `--recheck-report` when supplied. VoiceRender never creates a child plan, changes text, or adapts chunking. Every RenderPlan speech item maps to exactly one public `SpeechRequest` and one numbered WAV, in plan order; VoiceRender does not split, merge, normalize, or reorder requests. Incremental manifests remain valid when rendering fails partway through. Render results expose an execution fingerprint (VoiceRender/adapter versions, API-probe signature, synthesis identity, voice/options, and observed capacity) separately from `RenderPlan.plan_id`; unsupported capacity remains absent.
+
+ ### Deferred emphasis
+
+@@ -159,7 +159,7 @@ Deferred controls are explicitly pending composition, not fulfilled by the stand
+
+ ### Engine failure diagnostics
+
+-A successful preflight does not guarantee that model execution will succeed: preflight checks declared engine capabilities and measures the request, but does not perform full inference or reference-voice enrollment. Session opening, immediate remeasurement, synthesis, and artifact writes can still fail during rendering.
++A successful preflight does not guarantee model execution or provider acceptance: engines with authoritative measurement get capacity preflight, while engines without it receive validation-only checks that do not verify provider fit. Preflight does not perform full inference or reference-voice enrollment. Session opening, synthesis, and artifact writes can still fail; provider-side context rejection is preserved as a typed late capacity replan.
+
+ On a render-time exception, `render-diagnostics.json` keeps the existing `voicerender.render-diagnostics.v1` schema identifier and adds `error_type` plus an `error_diagnostic` chain. The chain records the VoiceRender error, available engine diagnostic, and Python cause/context without parsing human error strings. Document/book reports and JSON/API results retain compact `error_stage`, `error_root_cause_type`, `error_root_cause_message`, and `render_diagnostics` fields; the JSON sidecar is the canonical full diagnostic.
+
+diff --git a/docs/changelog.md b/docs/changelog.md
+index 70e1c31..130c2bd 100644
+--- a/docs/changelog.md
++++ b/docs/changelog.md
+@@ -6,6 +6,10 @@
+
+ - Added optional MiMo speech synthesis with preset voices, reference voice cloning, and voice design
+
++### Fixed
++
++- Fixed MimoSynth rendering for engines without authoritative request measurement
++
+ <!-- generated by releaseledger -->
+
+ ## [v0.2.12] - 2026-11-12
+diff --git a/docs/index.md b/docs/index.md
+index 5fb5bff..45b1aec 100644
+--- a/docs/index.md
++++ b/docs/index.md
+@@ -51,7 +51,7 @@ For books, UtterPlan owns the `renderplan-set.toml` collection index and its per
+
+ VoiceRender keeps its output below `<bundle>/voicerender/<variant>/`. Existing internal layouts may differ by kind, but they are selected from the manifest, not from a command name. The generic RenderPlan renderer preserves request order and identity: one speech item becomes one exact request and one numbered WAV. It does not adaptively split, merge, normalize, or reorder requests. An incomplete run leaves a valid partial manifest.
+
+-An `ok` preflight approves the exact plan under capability observed at preflight time; VoiceRender remeasures before each synthesis. Capacity drift stops that occurrence without synthesis and returns a fresh plan-matched `replan` report; session-open failure returns `reject`. Pass `--recheck-report PATH` to `voicerender render` to persist either report. VoiceRender never edits speech text or emits a child RenderPlan. Operational render results include a separate execution fingerprint with adapter/API, synthesis, voice/options, and observed-capacity facts; these facts do not affect `RenderPlan.plan_id`.
++An `ok` preflight approves the exact plan under the capability observed at preflight time. Engines with authoritative request measurement get capacity preflight; engines without it get validation-only preflight that validates request semantics but does not verify provider fit. Rendering remeasures only for measuring adapters and skips unsupported remeasurement for other engines. Capacity drift or provider-side context rejection returns a fresh plan-matched `replan` report; a session-open failure returns `reject`. Pass `--recheck-report PATH` to `voicerender render` to persist either report. VoiceRender never edits speech text or emits a child RenderPlan. Operational render results include an execution fingerprint with adapter/API, synthesis, voice/options, and available capacity facts; these facts do not affect `RenderPlan.plan_id`.
+
+ The repository includes a Piper RenderProfile snapshot at `examples/voices/narration.renderprofile.toml` and a matching RenderPlan at `examples/plans/chapter.renderplan.toml`. See `examples/README.md`; refresh engine-derived metadata and regenerate the plan if the snapshot becomes stale.
+
+@@ -73,7 +73,7 @@ Pinned local and Voicefolio-managed reference sources are supported for PocketSy
+
+ ## Engine failure diagnostics
+
+-Preflight validates declared capabilities and request measurements; it does not perform full model inference or reference enrollment. A render can therefore pass preflight and fail later while opening an engine session, synthesizing, or writing artifacts.
++Preflight validates declared capabilities and request semantics. Engines with authoritative measurement receive capacity checks; engines without it receive validation-only checks that do not guarantee provider acceptance. Preflight does not perform full model inference or reference enrollment. A render can still fail while opening a session, synthesizing, or writing artifacts; a provider context rejection during synthesis remains a typed late capacity replan.
+
+ The `render-diagnostics.json` sidecar retains the `voicerender.render-diagnostics.v1` identifier and stores the bounded structured exception cause chain. Workflow reports, API/JSON results, and failure events carry only compact stage/root-cause fields and the sidecar path. Diagnostics omit traceback locals and sensitive speech/audio payloads, are JSON-safe and size-bounded, and cannot replace the original render failure if serialization fails. See [Engine failure diagnostics in the README](https://github.com/buchwandler/voicerender/blob/main/README.md#engine-failure-diagnostics) for the field hierarchy, CLI behavior, and PyKokoro compatibility policy.
+
+diff --git a/tests/test_mimo_fake_sdk.py b/tests/test_mimo_fake_sdk.py
+index f1a73fd..ab9c93f 100644
+--- a/tests/test_mimo_fake_sdk.py
++++ b/tests/test_mimo_fake_sdk.py
+@@ -5,11 +5,15 @@ from types import ModuleType, SimpleNamespace
+
+ import numpy as np
+ import pytest
++from renderplan import RenderPlan, SourceSpan, SpeechItem
+
+ from voicerender.engines.base import SpeechRequest
+ from voicerender.engines.catalog import CatalogRequest
+ from voicerender.engines.mimosynth import MimoSynthEngineAdapter
++from voicerender.engines.registry import _ADAPTERS
+ from voicerender.engines.selection import EngineRequest
++from voicerender.preflight import preflight_render_plan
++from voicerender.renderplan_render import render_renderplan_memory
+
+
+ @pytest.fixture
+@@ -27,6 +31,7 @@ def fake_mimo(monkeypatch):
+         supports_named_voices=True,
+         supports_reference_voice=True,
+         supports_voice_design=True,
++        supports_request_measurement=False,
+     )
+     models = [
+         SimpleNamespace(
+@@ -94,7 +99,12 @@ def fake_mimo(monkeypatch):
+
+ def test_fake_sdk_contract_discovery_and_synthesis(fake_mimo):
+     adapter = MimoSynthEngineAdapter()
+-    assert adapter.probe_api().compatible
++    probe = adapter.probe_api()
++    assert probe.compatible
++    assert (
++        probe.details["request_api_contract"]["supports_request_measurement"] is False
++    )
++    assert adapter.capabilities().supports_request_measurement is False
+     assert len(adapter.discover(CatalogRequest())) == 3
+     selection, _ = adapter.resolve(
+         EngineRequest(voice="Chloe", options={"instruction": "calm"})
+@@ -103,9 +113,12 @@ def test_fake_sdk_contract_discovery_and_synthesis(fake_mimo):
+         request = SpeechRequest(id="x", text="  Exact text!  ", language="en")
+         measure = session.measure(request)
+         result = session.synthesize(request)
+-    assert (
+-        measure.unit == "unknown" and measure.fits is None and measure.maximum is None
+-    )
++    assert measure.unit == "unknown"
++    assert measure.amount is None
++    assert measure.fits is None
++    assert measure.maximum is None
++    assert measure.details["native_amount"] == len(request.text)
++    assert measure.details["native_unit"] == "characters"
+     assert result.sample_rate == 24000 and result.audio.dtype == np.float32
+     assert fake_mimo.requests[-1].text == request.text
+     assert fake_mimo.requests[-1].voice == "Chloe"
+@@ -113,6 +126,56 @@ def test_fake_sdk_contract_discovery_and_synthesis(fake_mimo):
+     assert fake_mimo.closed
+
+
++def test_non_authoritative_mimo_preflight_reaches_synthesis(fake_mimo, monkeypatch):
++    adapter = MimoSynthEngineAdapter()
++    monkeypatch.setitem(_ADAPTERS, "mimo", adapter)
++    text = "Who is there?"
++    plan = RenderPlan(
++        source_plan_id="sha256:" + "a" * 64,
++        render_profile_id="sha256:" + "b" * 64,
++        flow=(
++            SpeechItem(
++                number=1,
++                text=text,
++                language="en-US",
++                role="narrator",
++                binding={
++                    "renderer": "mimo",
++                    "target_id": fake_mimo.PRESET_MODEL,
++                    "voice": "Chloe",
++                },
++                source=(SourceSpan(locator="f000001.s000", start=0, end=len(text)),),
++                planning_level="sentence",
++            ),
++        ),
++    ).with_identity()
++
++    report = preflight_render_plan(plan)
++
++    assert report.status == "ok"
++    assert len(report.checks) == 1
++    check = report.checks[0]
++    assert check.status == "ok"
++    assert check.metric == "unknown"
++    assert check.measured is None
++    assert check.maximum is None
++    assert check.source == "voicerender.preflight.measurement_not_supported"
++    assert "provider fit was not verified" in check.detail
++    assert fake_mimo.requests == []
++    assert not fake_mimo.closed
++
++    result = render_renderplan_memory(plan, preflight=report)
++
++    assert result.selection_complete
++    assert result.rendered_count == 1
++    assert len(fake_mimo.requests) == 1
++    request = fake_mimo.requests[0]
++    assert request.text == text
++    assert request.voice == "Chloe"
++    assert request.language == "en-US"
++    assert fake_mimo.closed
++
++
+ def test_fake_sdk_api_contract_rejections(fake_mimo):
+     adapter = MimoSynthEngineAdapter()
+     fake_mimo.REQUEST_API_VERSION = 2
+diff --git a/tests/test_mimosynth_engine.py b/tests/test_mimosynth_engine.py
+index 6d3c9b4..99d8c4f 100644
+--- a/tests/test_mimosynth_engine.py
++++ b/tests/test_mimosynth_engine.py
+@@ -16,7 +16,12 @@ mimosynth = pytest.importorskip("mimosynth")
+
+ def test_probe_discovery_and_registry():
+     adapter = MimoSynthEngineAdapter()
+-    assert adapter.probe_api().compatible
++    probe = adapter.probe_api()
++    assert probe.compatible
++    assert (
++        probe.details["request_api_contract"]["supports_request_measurement"] is False
++    )
++    assert adapter.capabilities().supports_request_measurement is False
+     assert normalize_engine_id("mimosynth") == "mimo"
+     targets = adapter.discover(CatalogRequest())
+     assert {t.id for t in targets} == set(mimosynth.TTS_MODELS)
+@@ -79,9 +84,14 @@ def test_exact_text_measure_and_result():
+     session = MimoSynthSession(mimosynth, Synth(), selection)
+     request = SpeechRequest(id="x", text="  Hello!\n", language="en")
+     measure = session.measure(request)
+-    assert (
+-        measure.unit == "unknown" and measure.fits is None and measure.maximum is None
+-    )
++    assert measure.unit == "unknown"
++    assert measure.amount is None
++    assert measure.maximum is None
++    assert measure.fits is None
++    assert measure.details["native_amount"] == len(request.text)
++    assert measure.details["native_unit"] == "characters"
++    assert measure.details["provider_limit_known"] is False
++    assert measure.details["authoritative"] is False
+     result = session.synthesize(request)
+     assert result.sample_rate == 24000 and result.audio.dtype == np.float32
+     assert all(
+diff --git a/tests/test_preflight.py b/tests/test_preflight.py
+index 90e831d..e0d56b5 100644
+--- a/tests/test_preflight.py
++++ b/tests/test_preflight.py
+@@ -88,7 +88,8 @@ class _Adapter:
+     id = _ENGINE_ID
+     package_name = _ENGINE_ID
+
+-    def __init__(self) -> None:
++    def __init__(self, *, supports_request_measurement: bool = True) -> None:
++        self.supports_request_measurement = supports_request_measurement
+         self.open_count = 0
+         self.close_count = 0
+         self.measured_texts: list[str] = []
+@@ -112,7 +113,10 @@ class _Adapter:
+         return "1.0"
+
+     def capabilities(self) -> EngineCapabilities:
+-        return EngineCapabilities(id=self.id)
++        return EngineCapabilities(
++            id=self.id,
++            supports_request_measurement=self.supports_request_measurement,
++        )
+
+     def resolve(
+         self, request: EngineRequest
+@@ -184,8 +188,10 @@ class _Adapter:
+             self.close_count += 1
+
+
+-def _install(monkeypatch: pytest.MonkeyPatch) -> _Adapter:
+-    adapter = _Adapter()
++def _install(
++    monkeypatch: pytest.MonkeyPatch, *, supports_request_measurement: bool = True
++) -> _Adapter:
++    adapter = _Adapter(supports_request_measurement=supports_request_measurement)
+     monkeypatch.setitem(_ADAPTERS, adapter.id, adapter)
+     return adapter
+
+@@ -1124,6 +1130,76 @@ def test_kokoro_preflight_rejects_cross_language_voice_before_runtime_open(
+         assert "default voice is English" in (report.checks[0].detail or "")
+
+
++def test_validation_only_preflight_skips_session_and_reports_unknown_capacity(
++    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
++) -> None:
++    adapter = _install(monkeypatch, supports_request_measurement=False)
++    plan = _plan(
++        ("validation only", True, "sentence"),
++        ("not required", False, "sentence"),
++    )
++    item = replace(
++        plan.speech[0],
++        segment_id=None,
++        controls=(SpeechControl(start=0, end=3, name="emphasis", params={}),),
++    )
++    plan = replace(plan, flow=(item, *plan.speech[1:]), plan_id=None).with_identity()
++    output = tmp_path / "validation-only.preflight.toml"
++
++    report = preflight_render_plan(plan, output, emphasis_policy="defer-to-compose")
++
++    assert report.status == "ok"
++    assert len(report.checks) == 1
++    check = report.checks[0]
++    assert check.status == "ok"
++    assert check.metric == "unknown"
++    assert check.measured is None
++    assert check.maximum is None
++    assert check.source == "voicerender.preflight.measurement_not_supported"
++    assert "provider fit was not verified" in check.detail
++    assert "audiocompose.emphasis.gain.v1" in check.detail
++    assert "pending composition" in check.detail
++    assert adapter.open_count == 0
++    assert adapter.measured_texts == []
++    assert output.is_file()
++    persisted = load_preflight(output)
++    persisted.validate_against(plan)
++    assert persisted.checks == report.checks
++
++
++@pytest.mark.parametrize("invalid", ("binding", "control"))
++def test_validation_only_preflight_still_rejects_invalid_semantics(
++    monkeypatch: pytest.MonkeyPatch, invalid: str
++) -> None:
++    adapter = _install(monkeypatch, supports_request_measurement=False)
++    if invalid == "binding":
++        binding = {**_BINDING, "target_id": "missing-target"}
++    else:
++        binding = None
++    plan = _plan(("invalid semantics", True, "sentence"), binding=binding)
++    if invalid == "control":
++        item = replace(
++            plan.speech[0],
++            segment_id=None,
++            controls=(
++                SpeechControl(
++                    start=0,
++                    end=4,
++                    name="say_as",
++                    params={"interpret_as": "characters"},
++                ),
++            ),
++        )
++        plan = replace(plan, flow=(item,), plan_id=None).with_identity()
++
++    report = preflight_render_plan(plan)
++
++    assert report.status == "reject"
++    assert report.checks[0].status == "error"
++    assert adapter.open_count == 0
++    assert adapter.measured_texts == []
++
++
+ def test_preflight_persists_all_fit_report_reuses_session_and_never_synthesizes(
+     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+ ) -> None:
+diff --git a/tests/test_renderplan_render.py b/tests/test_renderplan_render.py
+index 62ec63a..bc3faad 100644
+--- a/tests/test_renderplan_render.py
++++ b/tests/test_renderplan_render.py
+@@ -51,6 +51,7 @@ from voicerender.errors import (
+     EngineBackendError,
+     PlanError,
+     RenderEventCallbackError,
++    SpeechRequestTooLongError,
+     UnsupportedSynthesisFeatureError,
+ )
+ from voicerender.events import RenderEvent, RenderEventKind
+@@ -110,7 +111,8 @@ class _Adapter:
+     id = _ENGINE_ID
+     package_name = _ENGINE_ID
+
+-    def __init__(self) -> None:
++    def __init__(self, *, supports_request_measurement: bool = True) -> None:
++        self.supports_request_measurement = supports_request_measurement
+         self.open_count = 0
+         self.close_count = 0
+         self.measured_texts: list[str] = []
+@@ -139,7 +141,10 @@ class _Adapter:
+         return "1.0"
+
+     def capabilities(self) -> EngineCapabilities:
+-        return EngineCapabilities(id=self.id)
++        return EngineCapabilities(
++            id=self.id,
++            supports_request_measurement=self.supports_request_measurement,
++        )
+
+     def resolve(
+         self, request: EngineRequest
+@@ -211,8 +216,10 @@ class _Adapter:
+             self.close_count += 1
+
+
+-def _install(monkeypatch: pytest.MonkeyPatch) -> _Adapter:
+-    adapter = _Adapter()
++def _install(
++    monkeypatch: pytest.MonkeyPatch, *, supports_request_measurement: bool = True
++) -> _Adapter:
++    adapter = _Adapter(supports_request_measurement=supports_request_measurement)
+     monkeypatch.setitem(_ADAPTERS, adapter.id, adapter)
+     return adapter
+
+@@ -460,6 +467,110 @@ def test_render_policy_must_match_deferred_preflight(
+     assert not (tmp_path / "mismatched-policy").exists()
+
+
++@pytest.mark.parametrize("persisted", (False, True), ids=("memory", "persisted"))
++def test_non_measuring_adapter_renders_without_remeasurement(
++    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, persisted: bool
++) -> None:
++    adapter = _install(monkeypatch, supports_request_measurement=False)
++    plan = _plan("measurement unavailable")
++    report = _report(adapter, plan, tmp_path)
++
++    assert report.status == "ok"
++    assert adapter.open_count == 0
++    assert adapter.measured_texts == []
++
++    if persisted:
++        result = render_renderplan(
++            plan,
++            preflight=report,
++            output_dir=tmp_path / "rendered",
++            cache_dir=tmp_path / "cache",
++        )
++        assert not result.failed
++        assert result.manifest.complete
++        assert result.rendered_count == 1
++        fingerprint = result.execution_fingerprint[0]
++        assert fingerprint["capacity"] is None
++        assert fingerprint["request_measurement_supported"] is False
++    else:
++        result = render_renderplan_memory(plan, preflight=report)
++        assert result.selection_complete
++        assert result.rendered_count == 1
++
++    assert adapter.measured_texts == []
++    assert adapter.synthesized_texts == ["measurement unavailable"]
++    assert adapter.open_count == 1
++    assert adapter.close_count == 1
++
++
++@pytest.mark.parametrize("memory", (False, True), ids=("persisted", "memory"))
++def test_non_measuring_synthesis_too_long_returns_late_replan(
++    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, memory: bool
++) -> None:
++    adapter = _install(monkeypatch, supports_request_measurement=False)
++    adapter.synthesis_error = SpeechRequestTooLongError(
++        "Provider rejected request context",
++        engine=adapter.id,
++        source="fake.provider_context",
++    )
++    plan = _plan("provider-limited request")
++    report = _report(adapter, plan, tmp_path)
++    recheck_path = tmp_path / "fresh-replan.toml"
++
++    if memory:
++        result = render_renderplan_memory(plan, preflight=report)
++    else:
++        result = render_renderplan(
++            plan,
++            preflight=report,
++            output_dir=tmp_path / "rendered-too-long",
++            cache_dir=tmp_path / "cache-too-long",
++            recheck_report_path=recheck_path,
++        )
++
++    assert result.failed
++    assert result.error_code == "preflight.replan"
++    assert result.error_type == "SpeechRequestTooLongError"
++    assert result.error == "Provider rejected request context"
++    assert result.fresh_preflight is not None
++    assert result.fresh_preflight.status == "replan"
++    check = result.fresh_preflight.checks[0]
++    assert check.status == "too_long"
++    assert check.metric == "unknown"
++    assert check.measured is None
++    assert check.maximum is None
++    assert check.source == "fake.provider_context"
++    assert "Provider rejected request context" in check.detail
++    assert result.fresh_preflight.replan[0].action == "split"
++    assert result.fresh_preflight.replan[0].reason == "capacity"
++    assert adapter.measured_texts == []
++    assert adapter.synthesized_texts == ["provider-limited request"]
++    if not memory:
++        assert load_preflight(recheck_path).status == "replan"
++        assert result.execution_fingerprint[0]["capacity"] is None
++        assert result.execution_fingerprint[0]["execution_status"] == "capacity_replan"
++
++
++def test_non_measuring_other_synthesis_errors_remain_engine_failures(
++    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
++) -> None:
++    adapter = _install(monkeypatch, supports_request_measurement=False)
++    adapter.synthesis_error = EngineBackendError(
++        "Provider backend unavailable", engine=adapter.id
++    )
++    plan = _plan("backend failure")
++    report = _report(adapter, plan, tmp_path)
++
++    result = render_renderplan_memory(plan, preflight=report)
++
++    assert result.failed
++    assert result.error_code == "synthesis.backend_error"
++    assert result.error_type == "EngineBackendError"
++    assert result.fresh_preflight is None
++    assert adapter.measured_texts == []
++    assert adapter.synthesized_texts == ["backend failure"]
++
++
+ def test_render_executes_exact_requests_in_order_and_writes_numbered_manifest(
+     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+ ) -> None:
+diff --git a/voicerender/engines/mimosynth.py b/voicerender/engines/mimosynth.py
+index c9555fb..ede5163 100644
+--- a/voicerender/engines/mimosynth.py
++++ b/voicerender/engines/mimosynth.py
+@@ -151,11 +151,16 @@ class MimoSynthSession:
+             raise _error(exc, self.selection) from None
+         return RequestMeasure(
+             fits=None,
+-            amount=native.amount,
++            amount=None,
+             maximum=None,
+             unit="unknown",
+             source=native.source,
+-            details={"native_unit": native.unit, "provider_limit_known": False},
++            details={
++                "native_amount": native.amount,
++                "native_unit": native.unit,
++                "provider_limit_known": False,
++                "authoritative": False,
++            },
+         )
+
+     def synthesize(self, request: SpeechRequest) -> RenderedSpeech:
+@@ -238,6 +243,7 @@ class MimoSynthEngineAdapter:
+             },
+             expected_api_version=1,
+             require_explicit_contract=True,
++            contract_fields=("supports_request_measurement",),
+         )
+         if not probe.compatible:
+             return probe
+@@ -288,7 +294,7 @@ class MimoSynthEngineAdapter:
+             supports_named_voices=True,
+             supports_reference_voice=True,
+             supports_voice_design=True,
+-            supports_request_measurement=True,
++            supports_request_measurement=False,
+             supports_synthesis_request=True,
+         )
+
+diff --git a/voicerender/preflight.py b/voicerender/preflight.py
+index c252e4a..4e3aba2 100644
+--- a/voicerender/preflight.py
++++ b/voicerender/preflight.py
+@@ -122,7 +122,14 @@ def preflight_render_plan(
+                     item.binding, language=item.language
+                 )
+                 adapter = get_adapter(selection.engine)
+-                session_key = _session_compatibility_key(adapter, selection)
++                supports_measurement = (
++                    adapter.capabilities().supports_request_measurement
++                )
++                session_key = (
++                    _session_compatibility_key(adapter, selection)
++                    if supports_measurement
++                    else None
++                )
+             except Exception as exc:  # noqa: BLE001 - Preflight must turn every binding failure into a reject check.
+                 check = _error_check(item, segment_id, exc)
+                 checks.append(check)
+@@ -140,37 +147,33 @@ def preflight_render_plan(
+                 )
+                 continue
+
+-            cached = sessions.acquire(session_key, selection)
+-            if isinstance(cached, SessionOpenFailure):
+-                check = _error_check(item, segment_id, cached.error)
+-                checks.append(check)
+-                progress_tracker.advance()
+-                emit_render_event(
+-                    on_event,
+-                    _preflight_progress_event(
+-                        RenderEventKind.PREFLIGHT_ITEM_FINISHED,
+-                        progress_tracker,
+-                        plan_id=plan_id,
+-                        segment_number=item.number,
+-                        segment_id=segment_id,
+-                        status=check.status,
+-                    ),
+-                )
+-                continue
+-
+-            try:
+-                measured = cached.measure(request)
+-            except Exception as exc:  # noqa: BLE001 - Adapter measurement failures require centralized classification.
+-                outcome = classify_measurement(exc)
++            if supports_measurement:
++                assert session_key is not None
++                cached = sessions.acquire(session_key, selection)
++                if isinstance(cached, SessionOpenFailure):
++                    check = _error_check(item, segment_id, cached.error)
++                else:
++                    try:
++                        measured = cached.measure(request)
++                    except Exception as exc:  # noqa: BLE001 - Adapter measurement failures require centralized classification.
++                        outcome = classify_measurement(exc)
++                    else:
++                        outcome = classify_measurement(measured)
++                    check = _measurement_check(
++                        item,
++                        segment_id,
++                        outcome,
++                        deferred_capability=conversion.deferred_capability,
++                        deferred_control_count=conversion.deferred_control_count,
++                    )
+             else:
+-                outcome = classify_measurement(measured)
+-            check = _measurement_check(
+-                item,
+-                segment_id,
+-                outcome,
+-                deferred_capability=conversion.deferred_capability,
+-                deferred_control_count=conversion.deferred_control_count,
+-            )
++                check = _measurement_not_supported_check(
++                    item,
++                    segment_id,
++                    adapter.id,
++                    deferred_capability=conversion.deferred_capability,
++                    deferred_control_count=conversion.deferred_control_count,
++                )
+             checks.append(check)
+             progress_tracker.advance()
+             emit_render_event(
+@@ -386,6 +389,36 @@ def preflight_summary(report: PreflightReport, output: str | Path) -> dict[str,
+     }
+
+
++def _measurement_not_supported_check(
++    item: SpeechItem,
++    segment_id: str,
++    engine_id: str,
++    *,
++    deferred_capability: str | None = None,
++    deferred_control_count: int = 0,
++) -> PreflightCheck:
++    detail = (
++        f"Engine {engine_id!r} does not expose authoritative request-capacity "
++        "measurement; binding, request semantics, API compatibility, and "
++        "supported controls were validated, but provider fit was not verified."
++    )
++    if deferred_capability is not None and deferred_control_count:
++        detail += (
++            f"; Deferred {deferred_control_count} emphasis control(s) to "
++            f"{deferred_capability}; pending composition (not applied by VoiceRender)."
++        )
++    return PreflightCheck(
++        segment_number=item.number,
++        segment_id=segment_id,
++        status="ok",
++        metric="unknown",
++        measured=None,
++        maximum=None,
++        source="voicerender.preflight.measurement_not_supported",
++        detail=detail,
++    )
++
++
+ def _measurement_check(
+     item: SpeechItem,
+     segment_id: str,
+diff --git a/voicerender/renderplan_render.py b/voicerender/renderplan_render.py
+index c8451dd..fff46ee 100644
+--- a/voicerender/renderplan_render.py
++++ b/voicerender/renderplan_render.py
+@@ -42,6 +42,7 @@ from .errors import (
+     ArtifactError,
+     PlanError,
+     RenderEventCallbackError,
++    SpeechRequestTooLongError,
+     UnsupportedSynthesisFeatureError,
+ )
+ from .events import RenderEvent, RenderEventCallback, RenderEventKind, emit_render_event
+@@ -108,6 +109,7 @@ class _PreparedSpeech:
+     segment_id: str
+     cache_key: str
+     session_key: str
++    supports_request_measurement: bool
+     execution_fingerprint: dict[str, Any]
+
+
+@@ -362,7 +364,11 @@ def _synthesize_prepared_speech(
+
+
+ def _measurement_failure(
+-    plan: RenderPlan, current: _PreparedSpeech, outcome: MeasurementOutcome
++    plan: RenderPlan,
++    current: _PreparedSpeech,
++    outcome: MeasurementOutcome,
++    *,
++    original_error: SpeechRequestTooLongError | None = None,
+ ) -> _RenderFailure:
+     item = current.item
+     fresh = (
+@@ -371,7 +377,12 @@ def _measurement_failure(
+         else None
+     )
+     return _RenderFailure(
+-        outcome.error or "Immediate renderer remeasurement did not return an exact fit",
++        outcome.error
++        or (
++            str(original_error)
++            if original_error is not None
++            else "Immediate renderer remeasurement did not return an exact fit"
++        ),
+         fresh_preflight=fresh,
+         error_code=(
+             "preflight.replan"
+@@ -383,6 +394,14 @@ def _measurement_failure(
+         error_segment_number=item.number,
+         error_segment_id=current.segment_id,
+         error_engine=current.selection.engine,
++        error_type=(
++            type(original_error).__name__ if original_error is not None else None
++        ),
++        error_diagnostic=(
++            _capture_exception_diagnostic(original_error)
++            if original_error is not None
++            else None
++        ),
+     )
+
+
+@@ -417,20 +436,32 @@ def _execute_prepared_speech(
+         )
+         return _SpeechExecution(None, None, None, failure)
+
+-    outcome = _measure_prepared_speech(current, session)
+-    if outcome.disposition is not PreflightDisposition.OK:
++    outcome = None
++    if current.supports_request_measurement:
++        outcome = _measure_prepared_speech(current, session)
++        if outcome.disposition is not PreflightDisposition.OK:
++            return _SpeechExecution(
++                session,
++                outcome,
++                None,
++                _measurement_failure(plan, current, outcome),
++            )
++    try:
++        synthesis = _synthesize_prepared_speech(current, session)
++    except SpeechRequestTooLongError as exc:
++        classified = classify_measurement(exc)
++        outcome = MeasurementOutcome(
++            classified.disposition,
++            measurement=classified.measurement,
++            error=str(exc) or classified.error,
++        )
+         return _SpeechExecution(
+             session,
+             outcome,
+             None,
+-            _measurement_failure(plan, current, outcome),
++            _measurement_failure(plan, current, outcome, original_error=exc),
+         )
+-    return _SpeechExecution(
+-        session,
+-        outcome,
+-        _synthesize_prepared_speech(current, session),
+-        None,
+-    )
++    return _SpeechExecution(session, outcome, synthesis, None)
+
+
+ def _capture_exception_diagnostic(error: BaseException) -> dict[str, object]:
+@@ -700,7 +731,10 @@ def render_renderplan(
+                             sessions,
+                             context=item_context,
+                         )
+-                        if execution.outcome is not None:
++                        if (
++                            execution.outcome is not None
++                            and current.supports_request_measurement
++                        ):
+                             fingerprint["capacity"] = _measurement_fingerprint(
+                                 execution.outcome
+                             )
+@@ -709,6 +743,8 @@ def render_renderplan(
+                             fingerprint["execution_status"] = (
+                                 "session_open_failed"
+                                 if execution.session is None
++                                else "capacity_replan"
++                                if execution.failure.error_code == "preflight.replan"
+                                 else "remeasurement_failed"
+                             )
+                             execution_fingerprints[key] = (
+@@ -1358,6 +1394,9 @@ def _prepare_speech(
+         request = conversion.request
+         selection = engine_selection_from_binding(item.binding, language=item.language)
+         adapter = get_adapter(selection.engine)
++        supports_request_measurement = (
++            adapter.capabilities().supports_request_measurement
++        )
+         session_key = _session_compatibility_key(adapter, selection)
+         adapter_version = adapter.version()
+         api_probe = json_value(
+@@ -1390,6 +1429,7 @@ def _prepare_speech(
+             "voice": selection.voice,
+             "speaker": selection.speaker,
+             "options": dict(selection.options),
++            "request_measurement_supported": supports_request_measurement,
+         }
+         cache_key = digest(identity)
+     except Exception as exc:
+@@ -1403,6 +1443,7 @@ def _prepare_speech(
+         segment_id=item.segment_id or item.computed_id(),
+         cache_key=cache_key,
+         session_key=session_key,
++        supports_request_measurement=supports_request_measurement,
+         execution_fingerprint=execution_fingerprint,
+     )
