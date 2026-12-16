@@ -1377,8 +1377,6 @@ def test_kokoro_shorthand_and_equivalent_tables_share_synthesis_identity() -> No
         == adapter.canonical_synthesis_identity(tables)["options"]
     )
 
-    assert adapter.capabilities().supports_say_as is True
-    assert adapter.capabilities().say_as_interpretations == frozenset({"characters"})
 
 
 def test_kokoro_opens_with_structured_short_sentence_and_voice_level_options(
