@@ -2,14 +2,14 @@ schema_version: 1
 object_type: commit_audit_sheet
 versioning:
   schema_version: 1
-  revision: 3
+  revision: 5
 release_version: v0.2.15
 git_base_ref: v0.2.14
 git_base_sha: 3710f5ba6e3359d9db6ce33798bd74fb604c03b9
 git_head_ref: HEAD
-git_head_sha: 09962d6e4372583d6b8e7dd87e745c9b3da52a40
-git_range: 3710f5ba6e3359d9db6ce33798bd74fb604c03b9..09962d6e4372583d6b8e7dd87e745c9b3da52a40
-commit_count: 1
+git_head_sha: 665e8abb39c40fb6db1e7bd2e550cd9fd605a2f0
+git_range: 3710f5ba6e3359d9db6ce33798bd74fb604c03b9..665e8abb39c40fb6db1e7bd2e550cd9fd605a2f0
+commit_count: 4
 rows:
   - sha: 09962d6e4372583d6b8e7dd87e745c9b3da52a40
     source_ref: git:09962d6e4372583d6b8e7dd87e745c9b3da52a40
@@ -44,3 +44,71 @@ rows:
     evidence_subject: "feat: upgrade pykokoro to use say as"
     target_entry_id: entry-0001
     notes: ""
+  - sha: 1f7a65e24540db2f5c8bff3bf3a281856b92e4bd
+    source_ref: git:1f7a65e24540db2f5c8bff3bf3a281856b92e4bd
+    short_sha: 1f7a65e
+    changed_paths:
+      - .ledger/releaseledger/data/ledgers/main/events/events.jsonl
+      - .ledger/releaseledger/data/ledgers/main/releases/v0.2.15/audit/commit-audit.yaml
+      - .ledger/releaseledger/data/ledgers/main/releases/v0.2.15/entries/entry-0001.md
+      - .ledger/releaseledger/data/ledgers/main/releases/v0.2.15/release.md
+      - .ledger/releaseledger/work/v0.2.15/audit-decisions.yaml
+      - .ledger/releaseledger/work/v0.2.15/audit.yaml
+      - .ledger/releaseledger/work/v0.2.15/entries.yaml
+      - .ledger/releaseledger/work/v0.2.15/evidence/09962d6e4372583d6b8e7dd87e745c9b3da52a40.patch
+      - .ledger/releaseledger/work/v0.2.15/evidence/manifest.json
+      - .ledger/releaseledger/work/v0.2.15/range.json
+      - docs/changelog.md
+    stats:
+      files_changed: 11
+      insertions: 668
+      deletions: 0
+    inspected: true
+    inspected_paths:
+      - docs/changelog.md
+    observed_behavior:
+      Records the existing unreleased changelog section and its release
+      audit evidence
+    public_impact: internal
+    decision: internal
+    stale: false
+    evidence_subject: "doc: changelog"
+    notes: Release bookkeeping already represented by the existing entry
+  - sha: 8398f1231628c6391be85fdcaacd20fde88197c9
+    source_ref: git:8398f1231628c6391be85fdcaacd20fde88197c9
+    short_sha: 8398f12
+    changed_paths:
+      - tests/test_kokoro_reference.py
+    stats:
+      files_changed: 1
+      insertions: 0
+      deletions: 2
+    inspected: true
+    inspected_paths:
+      - tests/test_kokoro_reference.py
+    observed_behavior:
+      Removes two assertions from a Kokoro synthesis identity test
+      without changing application behavior
+    public_impact: internal
+    decision: internal
+    stale: false
+    evidence_subject: "fix: pytest"
+    notes: Test-only change
+  - sha: 665e8abb39c40fb6db1e7bd2e550cd9fd605a2f0
+    source_ref: git:665e8abb39c40fb6db1e7bd2e550cd9fd605a2f0
+    short_sha: 665e8ab
+    changed_paths:
+      - tests/test_kokoro_reference.py
+    stats:
+      files_changed: 1
+      insertions: 0
+      deletions: 1
+    inspected: true
+    inspected_paths:
+      - tests/test_kokoro_reference.py
+    observed_behavior: Removes an extra blank line from the test module
+    public_impact: internal
+    decision: internal
+    stale: false
+    evidence_subject: "chore: pre-commit"
+    notes: Formatting-only change
