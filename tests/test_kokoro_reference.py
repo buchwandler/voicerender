@@ -1378,7 +1378,6 @@ def test_kokoro_shorthand_and_equivalent_tables_share_synthesis_identity() -> No
     )
 
 
-
 def test_kokoro_opens_with_structured_short_sentence_and_voice_level_options(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
