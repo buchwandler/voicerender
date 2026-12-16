@@ -165,7 +165,12 @@ On a render-time exception, `render-diagnostics.json` keeps the existing `voicer
 
 The serializer is bounded and JSON-safe: it limits cause depth, message and detail sizes, handles cycles, and sanitizes nested values. It never persists traceback locals or arbitrary exception attributes, and omits sensitive speech text, transcripts, phonemes, audio, token sequences, and environment data. If diagnostic serialization fails, the original render error remains authoritative. Normal CLI output prints the stable error code/message plus stage, one root-cause summary, and sidecar path—never a traceback or nested JSON.
 
-Kokoro uses PyKokoro's public `error_diagnostic` helper when available. The Kokoro extra requires PyKokoro `>=0.10.13,<0.11`, the first release with `AudioOutputPolicy.PRESERVE_SILENCE`. VoiceRender requires that exact policy on every synthesis and rejects installations without it during preflight/session initialization. `PRESERVE_SILENCE` disables generic silence trimming while allowing configured short-sentence processing and target crops, AkinVox narration-context processing and target crops, and voice-level calibration. VoiceRender does not request raw inference output. It forwards canonical `say_as` text and source offsets unchanged, including wrapper punctuation inside an authored span.
+Kokoro uses PyKokoro's public `error_diagnostic` helper when available. The Kokoro extra requires PyKokoro `>=0.10.14,<0.11`, whose request contract exposes `say_as_characters_semantics_version >= 1`, and `AudioOutputPolicy.PRESERVE_SILENCE`. The runtime probe rejects installations missing either requirement during preflight or session initialization.
+
+VoiceRender forwards canonical `say_as` text and exact source offsets unchanged, including wrapper punctuation inside an authored span. It does not rewrite text or generate phonemes. PyKokoro owns character-name spelling and frontend projection. VoiceRender accepts `say_as=characters` only when the runtime probe proves semantic contract v1.
+
+`PRESERVE_SILENCE` disables generic silence trimming while allowing configured short-sentence processing and target crops, AkinVox narration-context processing and target crops, and voice-level calibration. VoiceRender does not request raw inference output.
+
 The checked-in `examples/voices/narration.renderprofile.toml` and `examples/plans/chapter.renderplan.toml` form an identity-matched example pair. The profile records a discovery snapshot; refresh and regenerate the plan if adapter metadata changes. See `examples/README.md` for the complete command sequence.
 
 Profiles are engine-refreshed proposals: refresh metadata without overwriting user policy, then review the proposal before using it. For example:

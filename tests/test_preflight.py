@@ -1732,3 +1732,67 @@ def test_kokoro_preflight_rejects_missing_preserve_silence_output_policy(
     assert report.status == "reject"
     assert report.checks[0].detail == message
     assert adapter.open_count == 0
+
+
+def test_kokoro_preflight_rejects_missing_character_semantics_before_synthesis(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    adapter = _Adapter()
+    adapter.id = "kokoro"
+    adapter.package_name = "pykokoro"
+    message = (
+        "Kokoro engine is unavailable: installed PyKokoro advertises "
+        "say_as=characters but does not provide character-semantics contract v1. "
+        "Upgrade PyKokoro to >=0.10.14."
+    )
+    adapter.probe_api = lambda: EngineApiProbe(
+        engine="kokoro",
+        package="pykokoro",
+        compatible=False,
+        status="api_incompatible",
+        expected_api_version=2,
+        api_version=2,
+        failed_stage="request_capability_contract",
+        failed_symbol="say_as_characters_semantics_version",
+        error_message=message,
+        details={
+            "capability_mismatches": {
+                "say_as_characters_semantics_version": {
+                    "expected": ">=1",
+                    "actual": None,
+                }
+            }
+        },
+    )
+    monkeypatch.setitem(_ADAPTERS, "kokoro", adapter)
+
+    text = "Hi, I D child."
+    start = text.index("I D")
+    plan = _plan(
+        (text, True, "sentence"),
+        binding={"renderer": "kokoro", "target_id": _TARGET_ID, "voice": "voice-a"},
+    )
+    item = replace(
+        plan.flow[0],
+        segment_id=None,
+        controls=(
+            SpeechControl(
+                start=start,
+                end=start + len("I D"),
+                name="say_as",
+                params={"interpret_as": "characters"},
+            ),
+        ),
+    )
+    plan = replace(plan, flow=(item,), plan_id=None).with_identity()
+
+    report = preflight_render_plan(
+        plan, tmp_path / "kokoro-missing-character-semantics.toml"
+    )
+
+    assert report.status == "reject"
+    assert report.checks[0].status == "error"
+    assert report.checks[0].detail == message
+    assert adapter.open_count == 0
+    assert adapter.measured_texts == []
+    assert adapter.synthesized_texts == []

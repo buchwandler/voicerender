@@ -46,10 +46,10 @@ from voicerender.models import ModelDiscoveryError, ModelInfo
 from voicerender.voice_sources import local_reference_source
 
 
-def test_pykokoro_minimum_version_is_01013() -> None:
+def test_pykokoro_minimum_version_is_01014() -> None:
     assert not _version_supported("0.10.10")
     assert not _version_supported("0.10.12")
-    assert _version_supported("0.10.13")
+    assert not _version_supported("0.10.13")
     assert _version_supported("0.10.14")
     assert not _version_supported("0.11.0")
 
@@ -317,10 +317,13 @@ def _install(
 
 
 def _api_probe_module(
-    *, api_version: int = 2, supports_say_as: bool = True
+    *,
+    api_version: int = 2,
+    supports_say_as: bool = True,
+    say_as_characters_semantics_version: int | None = 1,
 ) -> ModuleType:
     module = ModuleType("pykokoro")
-    module.__version__ = "0.10.13"
+    module.__version__ = "0.10.14"
     module.__file__ = "/fake/pykokoro/__init__.py"
 
     class FakeSynthesizer:
@@ -350,13 +353,18 @@ def _api_probe_module(
         RAW=SimpleNamespace(value="raw"),
     )
     module.REQUEST_API_VERSION = api_version
-    module.request_api_contract = lambda: SimpleNamespace(
-        supports_request_measurement=True,
-        supports_reference_voice=True,
-        supports_voice_enrollment=True,
-        supports_say_as=supports_say_as,
-        say_as_interpretations=("characters",),
-    )
+    contract_fields: dict[str, Any] = {
+        "supports_request_measurement": True,
+        "supports_reference_voice": True,
+        "supports_voice_enrollment": True,
+        "supports_say_as": supports_say_as,
+        "say_as_interpretations": ("characters",),
+    }
+    if say_as_characters_semantics_version is not None:
+        contract_fields["say_as_characters_semantics_version"] = (
+            say_as_characters_semantics_version
+        )
+    module.request_api_contract = lambda: SimpleNamespace(**contract_fields)
     return module
 
 
@@ -378,6 +386,39 @@ def test_kokoro_probe_requires_request_api_v2_and_say_as_capability(
         missing_capability.details["capability_mismatches"]["supports_say_as"]["actual"]
         is False
     )
+
+    for semantics_version in (None, 0):
+        module = _api_probe_module(
+            say_as_characters_semantics_version=semantics_version
+        )
+        monkeypatch.setitem(sys.modules, "pykokoro", module)
+        probe = PyKokoroEngineAdapter().probe_api()
+        assert not probe.compatible
+        assert probe.status == "api_incompatible"
+        assert probe.failed_stage == "request_capability_contract"
+        assert probe.failed_symbol == "say_as_characters_semantics_version"
+        assert probe.details["capability_mismatches"][
+            "say_as_characters_semantics_version"
+        ] == {"expected": ">=1", "actual": semantics_version}
+        assert ">=0.10.14" in (probe.error_message or "")
+
+
+def test_kokoro_capabilities_require_character_semantics_contract_v1(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    adapter = PyKokoroEngineAdapter()
+    for semantics_version, expected in ((None, False), (0, False), (1, True)):
+        module = _api_probe_module(
+            say_as_characters_semantics_version=semantics_version
+        )
+        monkeypatch.setitem(sys.modules, "pykokoro", module)
+
+        capabilities = adapter.capabilities()
+
+        assert capabilities.supports_say_as is expected
+        assert capabilities.say_as_interpretations == (
+            frozenset({"characters"}) if expected else frozenset()
+        )
 
 
 @pytest.mark.parametrize(
@@ -507,6 +548,66 @@ def test_pykokoro_request_forwards_parenthesized_characters_span_unchanged(
     assert native.say_as[0].start == start
     assert native.say_as[0].end == end
     assert native.text[start:end] == "(A R T)"
+
+
+def test_real_pykokoro_prepare_spells_controlled_character_names_without_inference() -> (
+    None
+):
+    pykokoro = pytest.importorskip("pykokoro")
+    text = "Hi, I D child."
+    start = text.index("I D")
+    request = SpeechRequest(
+        id="character-spelling",
+        text=text,
+        language="en-us",
+        voice="af_heart",
+        say_as=(SayAsSpan(start, start + len("I D"), "characters"),),
+    )
+    native = _pykokoro_request(request, pykokoro)
+
+    class NoInferenceRenderer:
+        render_calls = 0
+
+        def render(self, *_args: Any, **_kwargs: Any) -> Any:
+            self.render_calls += 1
+            raise AssertionError("prepare must not invoke acoustic inference")
+
+        def close(self) -> None:
+            pass
+
+    renderer = NoInferenceRenderer()
+    config = pykokoro.SynthesisConfig(
+        tokenizer_config=pykokoro.TokenizerConfig(
+            lexicons=(), lexicon_data_policy="installed-only"
+        )
+    )
+    synthesizer = pykokoro.KokoroSynthesizer(config, renderer=renderer)
+    try:
+        prepared = synthesizer.prepare(native)
+    finally:
+        synthesizer.close()
+
+    assert native.text == text
+    assert native.say_as[0].start == start
+    assert native.say_as[0].end == start + len("I D")
+    assert native.say_as[0].interpret_as == "characters"
+    assert prepared.text == text
+    characters = tuple(
+        (item.text, item.phonemes, item.char_start, item.char_end)
+        for item in prepared.alignment_tokens
+        if item.char_start is not None
+        and item.char_end is not None
+        and start <= item.char_start
+        and item.char_end <= start + len("I D")
+    )
+    assert [item[0] for item in characters] == ["I", "D"]
+    assert all(item[1] for item in characters)
+    assert [(item[2], item[3]) for item in characters] == [
+        (start, start + 1),
+        (start + 2, start + 3),
+    ]
+    assert prepared.phonemes
+    assert renderer.render_calls == 0
 
 
 def test_measurement_request_validation_error_preserves_source(
@@ -1834,6 +1935,7 @@ def test_real_pykokoro_public_api_contract_smoke_without_runtime_load() -> None:
     assert contract.supports_voice_enrollment is True
     assert contract.supports_say_as is True
     assert "characters" in contract.say_as_interpretations
+    assert contract.say_as_characters_semantics_version == 1
 
 
 class BackendError(Exception):

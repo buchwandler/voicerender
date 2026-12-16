@@ -382,6 +382,7 @@ def test_all_engine_probes_use_public_api_without_loading_models(
             supports_reference_voice=True,
             supports_voice_enrollment=True,
             supports_say_as=True,
+            say_as_characters_semantics_version=1,
             supports_preserve_silence_output_policy=True,
             say_as_interpretations=("characters",),
         )

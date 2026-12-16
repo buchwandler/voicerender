@@ -66,7 +66,7 @@ from .registry import normalize_engine_id
 logger = logging.getLogger(__name__)
 
 
-_PYKOKORO_MINIMUM_VERSION = "0.10.13"
+_PYKOKORO_MINIMUM_VERSION = "0.10.14"
 PYKOKORO_REQUIRED = f">={_PYKOKORO_MINIMUM_VERSION},<0.11"
 PYKOKORO_REQUEST_API_VERSION = 2
 _DISCOVERY_PREFERENCES = {"auto", "github", "huggingface", "upstream"}
@@ -115,6 +115,11 @@ def _pykokoro_module() -> tuple[Any, str, str | None]:
 _PRESERVE_SILENCE_OUTPUT_POLICY_ERROR = (
     "PyKokoro preserve-silence audio output policy is required by VoiceRender but is "
     "not supported by the installed PyKokoro version."
+)
+_SAY_AS_CHARACTERS_SEMANTICS_ERROR = (
+    "Kokoro engine is unavailable: installed PyKokoro advertises "
+    "say_as=characters but does not provide character-semantics contract v1. "
+    "Upgrade PyKokoro to >=0.10.14."
 )
 
 
@@ -1201,6 +1206,20 @@ class PyKokoroEngineAdapter:
                     "expected": ["characters"],
                     "actual": say_as_interpretations,
                 }
+            say_as_semantics_version = (
+                contract.get("say_as_characters_semantics_version")
+                if isinstance(contract, Mapping)
+                else getattr(contract, "say_as_characters_semantics_version", None)
+            )
+            if (
+                isinstance(say_as_semantics_version, bool)
+                or not isinstance(say_as_semantics_version, int)
+                or say_as_semantics_version < 1
+            ):
+                mismatches["say_as_characters_semantics_version"] = {
+                    "expected": ">=1",
+                    "actual": say_as_semantics_version,
+                }
         except Exception as exc:  # noqa: BLE001 - API probes must fail closed.
             return replace(
                 probe,
@@ -1215,17 +1234,30 @@ class PyKokoroEngineAdapter:
             mismatches.get("supports_preserve_silence_output_policy", {}).get("actual")
             is False
         )
+        semantic_mismatch = "say_as_characters_semantics_version" in mismatches
         if mismatches:
             return replace(
                 probe,
                 compatible=False,
                 status="api_incompatible",
-                failed_stage="request_capabilities",
-                failed_symbol="request_api_contract",
+                failed_stage=(
+                    "request_capability_contract"
+                    if semantic_mismatch
+                    else "request_capabilities"
+                ),
+                failed_symbol=(
+                    "say_as_characters_semantics_version"
+                    if semantic_mismatch
+                    else "request_api_contract"
+                ),
                 error_message=(
-                    _PRESERVE_SILENCE_OUTPUT_POLICY_ERROR
-                    if preserve_silence_output_unsupported
-                    else None
+                    _SAY_AS_CHARACTERS_SEMANTICS_ERROR
+                    if semantic_mismatch
+                    else (
+                        _PRESERVE_SILENCE_OUTPUT_POLICY_ERROR
+                        if preserve_silence_output_unsupported
+                        else None
+                    )
                 ),
                 details={**dict(probe.details), "capability_mismatches": mismatches},
             )
@@ -1337,6 +1369,7 @@ class PyKokoroEngineAdapter:
         }
 
     def capabilities(self) -> EngineCapabilities:
+        supports_say_as = self.probe_api().compatible
         return EngineCapabilities(
             id=self.id,
             voice_binding_namespace="kokoro",
@@ -1364,8 +1397,10 @@ class PyKokoroEngineAdapter:
             supports_named_voices=True,
             supports_reference_voice=True,
             supports_pronunciation_overrides=True,
-            supports_say_as=True,
-            say_as_interpretations=frozenset({"characters"}),
+            supports_say_as=supports_say_as,
+            say_as_interpretations=(
+                frozenset({"characters"}) if supports_say_as else frozenset()
+            ),
             pronunciation_alphabets=frozenset({"ipa"}),
             supports_linguistic_tokens=True,
             supports_whole_request_phonemes=True,
