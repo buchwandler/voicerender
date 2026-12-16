@@ -1,0 +1,35 @@
+schema_version: 1
+object_type: commit_audit_sheet
+versioning:
+  schema_version: 1
+  revision: 1
+release_version: v0.2.15
+git_base_ref: v0.2.14
+git_base_sha: 3710f5ba6e3359d9db6ce33798bd74fb604c03b9
+git_head_ref: HEAD
+git_head_sha: 09962d6e4372583d6b8e7dd87e745c9b3da52a40
+git_range: 3710f5ba6e3359d9db6ce33798bd74fb604c03b9..09962d6e4372583d6b8e7dd87e745c9b3da52a40
+commit_count: 1
+rows:
+  - sha: 09962d6e4372583d6b8e7dd87e745c9b3da52a40
+    source_ref: git:09962d6e4372583d6b8e7dd87e745c9b3da52a40
+    short_sha: 09962d6
+    changed_paths:
+      - README.md
+      - docs/index.md
+      - pyproject.toml
+      - tests/test_engine_registry.py
+      - tests/test_kokoro_reference.py
+      - tests/test_preflight.py
+      - voicerender/engines/kokoro.py
+    stats:
+      files_changed: 7
+      insertions: 230
+      deletions: 23
+    inspected: false
+    inspected_paths: []
+    observed_behavior: ""
+    public_impact: unknown
+    decision: needs_review
+    stale: false
+    evidence_subject: "feat: upgrade pykokoro to use say as"

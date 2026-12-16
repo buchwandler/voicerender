@@ -1,0 +1,31 @@
+schema: releaseledger.entry-batch.v1
+operation: create
+schema_version: 1
+object_type: release_entry_batch
+release_version: v0.2.15
+git_base_ref: 3710f5ba6e3359d9db6ce33798bd74fb604c03b9
+git_base_sha: 3710f5ba6e3359d9db6ce33798bd74fb604c03b9
+git_head_ref: 09962d6e4372583d6b8e7dd87e745c9b3da52a40
+git_head_sha: 09962d6e4372583d6b8e7dd87e745c9b3da52a40
+git_object_format: sha1
+include_merges: nontrivial
+entries:
+  - kind: changed
+    summary: "Changed Kokoro preflight to require PyKokoro 0.10.14 or newer and verify character spelling support"
+    status: accepted
+    source_refs:
+      - git:09962d6e4372583d6b8e7dd87e745c9b3da52a40
+    paths:
+      - README.md
+      - docs/index.md
+      - pyproject.toml
+      - tests/test_engine_registry.py
+      - tests/test_kokoro_reference.py
+      - tests/test_preflight.py
+      - voicerender/engines/kokoro.py
+    sources:
+      - git:09962d6e4372583d6b8e7dd87e745c9b3da52a40
+    prs: []
+    issues: []
+    contributors:
+      - "@holgern"

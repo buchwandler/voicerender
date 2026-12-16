@@ -1,0 +1,417 @@
+ README.md                      |   7 ++-
+ docs/index.md                  |   4 +-
+ pyproject.toml                 |   2 +-
+ tests/test_engine_registry.py  |   1 +
+ tests/test_kokoro_reference.py | 124 +++++++++++++++++++++++++++++++++++++----
+ tests/test_preflight.py        |  64 +++++++++++++++++++++
+ voicerender/engines/kokoro.py  |  51 ++++++++++++++---
+ 7 files changed, 230 insertions(+), 23 deletions(-)
+
+diff --git a/README.md b/README.md
+index 6896396..54f69c3 100644
+--- a/README.md
++++ b/README.md
+@@ -165,7 +165,12 @@ On a render-time exception, `render-diagnostics.json` keeps the existing `voicer
+
+ The serializer is bounded and JSON-safe: it limits cause depth, message and detail sizes, handles cycles, and sanitizes nested values. It never persists traceback locals or arbitrary exception attributes, and omits sensitive speech text, transcripts, phonemes, audio, token sequences, and environment data. If diagnostic serialization fails, the original render error remains authoritative. Normal CLI output prints the stable error code/message plus stage, one root-cause summary, and sidecar path—never a traceback or nested JSON.
+
+-Kokoro uses PyKokoro's public `error_diagnostic` helper when available. The Kokoro extra requires PyKokoro `>=0.10.13,<0.11`, the first release with `AudioOutputPolicy.PRESERVE_SILENCE`. VoiceRender requires that exact policy on every synthesis and rejects installations without it during preflight/session initialization. `PRESERVE_SILENCE` disables generic silence trimming while allowing configured short-sentence processing and target crops, AkinVox narration-context processing and target crops, and voice-level calibration. VoiceRender does not request raw inference output. It forwards canonical `say_as` text and source offsets unchanged, including wrapper punctuation inside an authored span.
++Kokoro uses PyKokoro's public `error_diagnostic` helper when available. The Kokoro extra requires PyKokoro `>=0.10.14,<0.11`, whose request contract exposes `say_as_characters_semantics_version >= 1`, and `AudioOutputPolicy.PRESERVE_SILENCE`. The runtime probe rejects installations missing either requirement during preflight or session initialization.
++
++VoiceRender forwards canonical `say_as` text and exact source offsets unchanged, including wrapper punctuation inside an authored span. It does not rewrite text or generate phonemes. PyKokoro owns character-name spelling and frontend projection. VoiceRender accepts `say_as=characters` only when the runtime probe proves semantic contract v1.
++
++`PRESERVE_SILENCE` disables generic silence trimming while allowing configured short-sentence processing and target crops, AkinVox narration-context processing and target crops, and voice-level calibration. VoiceRender does not request raw inference output.
++
+ The checked-in `examples/voices/narration.renderprofile.toml` and `examples/plans/chapter.renderplan.toml` form an identity-matched example pair. The profile records a discovery snapshot; refresh and regenerate the plan if adapter metadata changes. See `examples/README.md` for the complete command sequence.
+
+ Profiles are engine-refreshed proposals: refresh metadata without overwriting user policy, then review the proposal before using it. For example:
+diff --git a/docs/index.md b/docs/index.md
+index 45b1aec..9767053 100644
+--- a/docs/index.md
++++ b/docs/index.md
+@@ -65,9 +65,9 @@ An interrupted renderer's lock is reclaimed automatically only when the same-hos
+
+ Engine adapters implement the request-level protocol in `voicerender.engines.base`. Engine SDKs are imported lazily and installed through optional extras. The deterministic test suite uses fake adapters and does not download models.
+
+-RenderPlan `say_as` controls lower to typed request-local `SayAsSpan` values. Kokoro forwards those spans and the unchanged canonical text to PyKokoro, which owns character-spelling realization. A canonical `(A R T)` span therefore remains parenthesized at the VoiceRender boundary; PyKokoro owns the frontend projection, and VoiceRender does not trim wrapper punctuation. Adapters that do not advertise the requested interpretation reject it during preflight.
++RenderPlan `say_as` controls lower to typed request-local `SayAsSpan` values. Kokoro forwards the exact source text and offsets unchanged to PyKokoro, which owns character-name spelling and frontend projection. VoiceRender does not rewrite text or generate phonemes. A canonical `(A R T)` span therefore remains parenthesized at the adapter boundary. `say_as=characters` is advertised and accepted only when the runtime probe confirms `say_as_characters_semantics_version >= 1`; missing or lower versions reject preflight with an API incompatibility at `request_capability_contract`.
+
+-VoiceRender's Kokoro boundary requires PyKokoro `>=0.10.13,<0.11` and `AudioOutputPolicy.PRESERVE_SILENCE` on every synthesis. VoiceRender does not ask PyKokoro for raw inference output. This policy disables generic silence trimming while allowing configured short-sentence processing and target crops, AkinVox narration-context processing and target crops, and voice-level calibration. VoiceRender preserves PyKokoro's final returned waveform, verifies frame counts from that waveform through adapter and WAV persistence, and rejects out-of-range samples instead of clipping. Metadata records `renderer_output_policy = preserve_silence` and returned/adapter/persisted frame provenance, not equality with pre-crop model inference. AudioCompose owns downstream silence removal, boundary shaping, pauses, crossfades, and composition.
++VoiceRender's Kokoro boundary requires PyKokoro `>=0.10.14,<0.11` and `AudioOutputPolicy.PRESERVE_SILENCE` on every synthesis. VoiceRender does not ask PyKokoro for raw inference output. This policy disables generic silence trimming while allowing configured short-sentence processing and target crops, AkinVox narration-context processing and target crops, and voice-level calibration. VoiceRender preserves PyKokoro's final returned waveform, verifies frame counts from that waveform through adapter and WAV persistence, and rejects out-of-range samples instead of clipping. Metadata records `renderer_output_policy = preserve_silence` and returned/adapter/persisted frame provenance, not equality with pre-crop model inference. AudioCompose owns downstream silence removal, boundary shaping, pauses, crossfades, and composition.
+
+ Pinned local and Voicefolio-managed reference sources are supported for PocketSynth, SoproSynth, and Kokoro enrollment. Local path bindings are machine-specific; managed references are portable. Preflight validates source metadata and measures requests without fetching managed audio or enrolling voices. Composition, external-media resolution, mastering, and export belong to downstream tools.
+
+diff --git a/pyproject.toml b/pyproject.toml
+index 91c78f2..2e18b62 100644
+--- a/pyproject.toml
++++ b/pyproject.toml
+@@ -25,7 +25,7 @@ dependencies = [
+ chatterbox = ["chatterboxsynth[cpu]>=0.1.1,<0.2"]
+ inflect = ["inflectsynth[cpu]>=0.1.1,<0.2"]
+ kitten = ["kittensynth[cpu]>=0.1.9,<0.2"]
+-kokoro = ["pykokoro>=0.10.13,<0.11"]
++kokoro = ["pykokoro>=0.10.14,<0.11"]
+ piper = ["pipersynth>=0.2.5,<0.3"]
+ phonon = ["phononsynth[cpu]>=0.1.2,<0.2"]
+ pocket = ["pocketsynth[cpu]>=0.2.5,<0.3"]
+diff --git a/tests/test_engine_registry.py b/tests/test_engine_registry.py
+index a272413..39c9f68 100644
+--- a/tests/test_engine_registry.py
++++ b/tests/test_engine_registry.py
+@@ -382,6 +382,7 @@ def test_all_engine_probes_use_public_api_without_loading_models(
+             supports_reference_voice=True,
+             supports_voice_enrollment=True,
+             supports_say_as=True,
++            say_as_characters_semantics_version=1,
+             supports_preserve_silence_output_policy=True,
+             say_as_interpretations=("characters",),
+         )
+diff --git a/tests/test_kokoro_reference.py b/tests/test_kokoro_reference.py
+index 3ccf573..bcc5aef 100644
+--- a/tests/test_kokoro_reference.py
++++ b/tests/test_kokoro_reference.py
+@@ -46,10 +46,10 @@ from voicerender.models import ModelDiscoveryError, ModelInfo
+ from voicerender.voice_sources import local_reference_source
+
+
+-def test_pykokoro_minimum_version_is_01013() -> None:
++def test_pykokoro_minimum_version_is_01014() -> None:
+     assert not _version_supported("0.10.10")
+     assert not _version_supported("0.10.12")
+-    assert _version_supported("0.10.13")
++    assert not _version_supported("0.10.13")
+     assert _version_supported("0.10.14")
+     assert not _version_supported("0.11.0")
+
+@@ -317,10 +317,13 @@ def _install(
+
+
+ def _api_probe_module(
+-    *, api_version: int = 2, supports_say_as: bool = True
++    *,
++    api_version: int = 2,
++    supports_say_as: bool = True,
++    say_as_characters_semantics_version: int | None = 1,
+ ) -> ModuleType:
+     module = ModuleType("pykokoro")
+-    module.__version__ = "0.10.13"
++    module.__version__ = "0.10.14"
+     module.__file__ = "/fake/pykokoro/__init__.py"
+
+     class FakeSynthesizer:
+@@ -350,13 +353,18 @@ def _api_probe_module(
+         RAW=SimpleNamespace(value="raw"),
+     )
+     module.REQUEST_API_VERSION = api_version
+-    module.request_api_contract = lambda: SimpleNamespace(
+-        supports_request_measurement=True,
+-        supports_reference_voice=True,
+-        supports_voice_enrollment=True,
+-        supports_say_as=supports_say_as,
+-        say_as_interpretations=("characters",),
+-    )
++    contract_fields: dict[str, Any] = {
++        "supports_request_measurement": True,
++        "supports_reference_voice": True,
++        "supports_voice_enrollment": True,
++        "supports_say_as": supports_say_as,
++        "say_as_interpretations": ("characters",),
++    }
++    if say_as_characters_semantics_version is not None:
++        contract_fields["say_as_characters_semantics_version"] = (
++            say_as_characters_semantics_version
++        )
++    module.request_api_contract = lambda: SimpleNamespace(**contract_fields)
+     return module
+
+
+@@ -379,6 +387,39 @@ def test_kokoro_probe_requires_request_api_v2_and_say_as_capability(
+         is False
+     )
+
++    for semantics_version in (None, 0):
++        module = _api_probe_module(
++            say_as_characters_semantics_version=semantics_version
++        )
++        monkeypatch.setitem(sys.modules, "pykokoro", module)
++        probe = PyKokoroEngineAdapter().probe_api()
++        assert not probe.compatible
++        assert probe.status == "api_incompatible"
++        assert probe.failed_stage == "request_capability_contract"
++        assert probe.failed_symbol == "say_as_characters_semantics_version"
++        assert probe.details["capability_mismatches"][
++            "say_as_characters_semantics_version"
++        ] == {"expected": ">=1", "actual": semantics_version}
++        assert ">=0.10.14" in (probe.error_message or "")
++
++
++def test_kokoro_capabilities_require_character_semantics_contract_v1(
++    monkeypatch: pytest.MonkeyPatch,
++) -> None:
++    adapter = PyKokoroEngineAdapter()
++    for semantics_version, expected in ((None, False), (0, False), (1, True)):
++        module = _api_probe_module(
++            say_as_characters_semantics_version=semantics_version
++        )
++        monkeypatch.setitem(sys.modules, "pykokoro", module)
++
++        capabilities = adapter.capabilities()
++
++        assert capabilities.supports_say_as is expected
++        assert capabilities.say_as_interpretations == (
++            frozenset({"characters"}) if expected else frozenset()
++        )
++
+
+ @pytest.mark.parametrize(
+     "output_policy",
+@@ -509,6 +550,66 @@ def test_pykokoro_request_forwards_parenthesized_characters_span_unchanged(
+     assert native.text[start:end] == "(A R T)"
+
+
++def test_real_pykokoro_prepare_spells_controlled_character_names_without_inference() -> (
++    None
++):
++    pykokoro = pytest.importorskip("pykokoro")
++    text = "Hi, I D child."
++    start = text.index("I D")
++    request = SpeechRequest(
++        id="character-spelling",
++        text=text,
++        language="en-us",
++        voice="af_heart",
++        say_as=(SayAsSpan(start, start + len("I D"), "characters"),),
++    )
++    native = _pykokoro_request(request, pykokoro)
++
++    class NoInferenceRenderer:
++        render_calls = 0
++
++        def render(self, *_args: Any, **_kwargs: Any) -> Any:
++            self.render_calls += 1
++            raise AssertionError("prepare must not invoke acoustic inference")
++
++        def close(self) -> None:
++            pass
++
++    renderer = NoInferenceRenderer()
++    config = pykokoro.SynthesisConfig(
++        tokenizer_config=pykokoro.TokenizerConfig(
++            lexicons=(), lexicon_data_policy="installed-only"
++        )
++    )
++    synthesizer = pykokoro.KokoroSynthesizer(config, renderer=renderer)
++    try:
++        prepared = synthesizer.prepare(native)
++    finally:
++        synthesizer.close()
++
++    assert native.text == text
++    assert native.say_as[0].start == start
++    assert native.say_as[0].end == start + len("I D")
++    assert native.say_as[0].interpret_as == "characters"
++    assert prepared.text == text
++    characters = tuple(
++        (item.text, item.phonemes, item.char_start, item.char_end)
++        for item in prepared.alignment_tokens
++        if item.char_start is not None
++        and item.char_end is not None
++        and start <= item.char_start
++        and item.char_end <= start + len("I D")
++    )
++    assert [item[0] for item in characters] == ["I", "D"]
++    assert all(item[1] for item in characters)
++    assert [(item[2], item[3]) for item in characters] == [
++        (start, start + 1),
++        (start + 2, start + 3),
++    ]
++    assert prepared.phonemes
++    assert renderer.render_calls == 0
++
++
+ def test_measurement_request_validation_error_preserves_source(
+     monkeypatch: pytest.MonkeyPatch,
+ ) -> None:
+@@ -1834,6 +1935,7 @@ def test_real_pykokoro_public_api_contract_smoke_without_runtime_load() -> None:
+     assert contract.supports_voice_enrollment is True
+     assert contract.supports_say_as is True
+     assert "characters" in contract.say_as_interpretations
++    assert contract.say_as_characters_semantics_version == 1
+
+
+ class BackendError(Exception):
+diff --git a/tests/test_preflight.py b/tests/test_preflight.py
+index e0d56b5..cfbf912 100644
+--- a/tests/test_preflight.py
++++ b/tests/test_preflight.py
+@@ -1732,3 +1732,67 @@ def test_kokoro_preflight_rejects_missing_preserve_silence_output_policy(
+     assert report.status == "reject"
+     assert report.checks[0].detail == message
+     assert adapter.open_count == 0
++
++
++def test_kokoro_preflight_rejects_missing_character_semantics_before_synthesis(
++    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
++) -> None:
++    adapter = _Adapter()
++    adapter.id = "kokoro"
++    adapter.package_name = "pykokoro"
++    message = (
++        "Kokoro engine is unavailable: installed PyKokoro advertises "
++        "say_as=characters but does not provide character-semantics contract v1. "
++        "Upgrade PyKokoro to >=0.10.14."
++    )
++    adapter.probe_api = lambda: EngineApiProbe(
++        engine="kokoro",
++        package="pykokoro",
++        compatible=False,
++        status="api_incompatible",
++        expected_api_version=2,
++        api_version=2,
++        failed_stage="request_capability_contract",
++        failed_symbol="say_as_characters_semantics_version",
++        error_message=message,
++        details={
++            "capability_mismatches": {
++                "say_as_characters_semantics_version": {
++                    "expected": ">=1",
++                    "actual": None,
++                }
++            }
++        },
++    )
++    monkeypatch.setitem(_ADAPTERS, "kokoro", adapter)
++
++    text = "Hi, I D child."
++    start = text.index("I D")
++    plan = _plan(
++        (text, True, "sentence"),
++        binding={"renderer": "kokoro", "target_id": _TARGET_ID, "voice": "voice-a"},
++    )
++    item = replace(
++        plan.flow[0],
++        segment_id=None,
++        controls=(
++            SpeechControl(
++                start=start,
++                end=start + len("I D"),
++                name="say_as",
++                params={"interpret_as": "characters"},
++            ),
++        ),
++    )
++    plan = replace(plan, flow=(item,), plan_id=None).with_identity()
++
++    report = preflight_render_plan(
++        plan, tmp_path / "kokoro-missing-character-semantics.toml"
++    )
++
++    assert report.status == "reject"
++    assert report.checks[0].status == "error"
++    assert report.checks[0].detail == message
++    assert adapter.open_count == 0
++    assert adapter.measured_texts == []
++    assert adapter.synthesized_texts == []
+diff --git a/voicerender/engines/kokoro.py b/voicerender/engines/kokoro.py
+index b9a1c2d..816083c 100644
+--- a/voicerender/engines/kokoro.py
++++ b/voicerender/engines/kokoro.py
+@@ -66,7 +66,7 @@ from .registry import normalize_engine_id
+ logger = logging.getLogger(__name__)
+
+
+-_PYKOKORO_MINIMUM_VERSION = "0.10.13"
++_PYKOKORO_MINIMUM_VERSION = "0.10.14"
+ PYKOKORO_REQUIRED = f">={_PYKOKORO_MINIMUM_VERSION},<0.11"
+ PYKOKORO_REQUEST_API_VERSION = 2
+ _DISCOVERY_PREFERENCES = {"auto", "github", "huggingface", "upstream"}
+@@ -116,6 +116,11 @@ _PRESERVE_SILENCE_OUTPUT_POLICY_ERROR = (
+     "PyKokoro preserve-silence audio output policy is required by VoiceRender but is "
+     "not supported by the installed PyKokoro version."
+ )
++_SAY_AS_CHARACTERS_SEMANTICS_ERROR = (
++    "Kokoro engine is unavailable: installed PyKokoro advertises "
++    "say_as=characters but does not provide character-semantics contract v1. "
++    "Upgrade PyKokoro to >=0.10.14."
++)
+
+
+ def _supports_preserve_silence_audio_output_policy(module: Any) -> bool:
+@@ -1201,6 +1206,20 @@ class PyKokoroEngineAdapter:
+                     "expected": ["characters"],
+                     "actual": say_as_interpretations,
+                 }
++            say_as_semantics_version = (
++                contract.get("say_as_characters_semantics_version")
++                if isinstance(contract, Mapping)
++                else getattr(contract, "say_as_characters_semantics_version", None)
++            )
++            if (
++                isinstance(say_as_semantics_version, bool)
++                or not isinstance(say_as_semantics_version, int)
++                or say_as_semantics_version < 1
++            ):
++                mismatches["say_as_characters_semantics_version"] = {
++                    "expected": ">=1",
++                    "actual": say_as_semantics_version,
++                }
+         except Exception as exc:  # noqa: BLE001 - API probes must fail closed.
+             return replace(
+                 probe,
+@@ -1215,17 +1234,30 @@ class PyKokoroEngineAdapter:
+             mismatches.get("supports_preserve_silence_output_policy", {}).get("actual")
+             is False
+         )
++        semantic_mismatch = "say_as_characters_semantics_version" in mismatches
+         if mismatches:
+             return replace(
+                 probe,
+                 compatible=False,
+                 status="api_incompatible",
+-                failed_stage="request_capabilities",
+-                failed_symbol="request_api_contract",
++                failed_stage=(
++                    "request_capability_contract"
++                    if semantic_mismatch
++                    else "request_capabilities"
++                ),
++                failed_symbol=(
++                    "say_as_characters_semantics_version"
++                    if semantic_mismatch
++                    else "request_api_contract"
++                ),
+                 error_message=(
+-                    _PRESERVE_SILENCE_OUTPUT_POLICY_ERROR
+-                    if preserve_silence_output_unsupported
+-                    else None
++                    _SAY_AS_CHARACTERS_SEMANTICS_ERROR
++                    if semantic_mismatch
++                    else (
++                        _PRESERVE_SILENCE_OUTPUT_POLICY_ERROR
++                        if preserve_silence_output_unsupported
++                        else None
++                    )
+                 ),
+                 details={**dict(probe.details), "capability_mismatches": mismatches},
+             )
+@@ -1337,6 +1369,7 @@ class PyKokoroEngineAdapter:
+         }
+
+     def capabilities(self) -> EngineCapabilities:
++        supports_say_as = self.probe_api().compatible
+         return EngineCapabilities(
+             id=self.id,
+             voice_binding_namespace="kokoro",
+@@ -1364,8 +1397,10 @@ class PyKokoroEngineAdapter:
+             supports_named_voices=True,
+             supports_reference_voice=True,
+             supports_pronunciation_overrides=True,
+-            supports_say_as=True,
+-            say_as_interpretations=frozenset({"characters"}),
++            supports_say_as=supports_say_as,
++            say_as_interpretations=(
++                frozenset({"characters"}) if supports_say_as else frozenset()
++            ),
+             pronunciation_alphabets=frozenset({"ipa"}),
+             supports_linguistic_tokens=True,
+             supports_whole_request_phonemes=True,
