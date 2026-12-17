@@ -54,6 +54,7 @@ from .base import (
     SpeechRequest,
     SpeechToken,
     SpeechWordTiming,
+    adapt_pcm_full_scale,
     distribution_version,
     validate_rendered_speech,
     voice_level_metadata,
@@ -998,6 +999,10 @@ class PyKokoroEngineSession:
             raise _translate_pykokoro_error(exc, self._selection, request) from exc
         source_audio = np.asarray(result.audio)
         source_frames = int(source_audio.size)
+        adaptation = adapt_pcm_full_scale(
+            source_audio,
+            engine_label="PyKokoro",
+        )
 
         timings = tuple(
             SpeechWordTiming(
@@ -1028,6 +1033,11 @@ class PyKokoroEngineSession:
             "short_sentence_mode": short_sentence_mode,
             "renderer_output_policy": "preserve_silence",
             "pykokoro_returned_frames": source_frames,
+            "pcm_range": {
+                "policy": PCM_RANGE_POLICY,
+                "peak_before_clip": adaptation.peak_before_clip,
+                "clipped_samples": adaptation.clipped_samples,
+            },
             "voice_level": voice_level_metadata(
                 applications[0] if applications else None,
                 _normalize_voice_level(self._selection.options.get("voice_level"))[
@@ -1042,11 +1052,14 @@ class PyKokoroEngineSession:
             metadata["reference_enrollment_identity"] = enrollment_identity
         if result.trace is not None:
             metadata["trace"] = result.trace
+        warnings = tuple(result.diagnostics)
+        if adaptation.warning:
+            warnings += (adaptation.warning,)
         rendered = RenderedSpeech(
             id=result.id,
-            audio=source_audio,
+            audio=adaptation.audio,
             sample_rate=result.sample_rate,
-            warnings=tuple(result.diagnostics),
+            warnings=warnings,
             word_timings=timings,
             metadata=metadata,
         )
@@ -1070,16 +1083,6 @@ class PyKokoroEngineSession:
                     "adapted_frames": adapted_frames,
                     "stage": "engine_adapter",
                 },
-            )
-        peak = float(np.max(np.abs(validated.audio)))
-        if peak > 1.0:
-            raise EngineBackendError(
-                f"PyKokoro returned audio outside PCM16 full-scale range [-1, 1] (peak={peak:.6f})",
-                code="audio.sample_out_of_range",
-                engine="kokoro",
-                target_id=self._selection.target_id,
-                request_id=request.id,
-                details={"peak": peak, "stage": "engine_adapter"},
             )
         validated.metadata = {
             **validated.metadata,

@@ -9,6 +9,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+import soundfile as sf
 
 try:
     import tomllib
@@ -16,6 +17,7 @@ except ModuleNotFoundError:  # Python 3.10
     import tomli as tomllib  # type: ignore[no-redef]
 
 from voicerender.engines.base import (
+    PCM_RANGE_POLICY,
     EngineSelection,
     RenderedSpeech,
     SayAsSpan,
@@ -43,6 +45,7 @@ from voicerender.errors import (
     InvalidSpeechRequestError,
 )
 from voicerender.models import ModelDiscoveryError, ModelInfo
+from voicerender.storage import atomic_wav
 from voicerender.voice_sources import local_reference_source
 
 
@@ -1111,7 +1114,11 @@ def test_kokoro_adapter_preserves_pykokoro_returned_samples_and_frames(
     assert rendered.metadata["pykokoro_returned_frames"] == 61_800
     assert rendered.metadata["voicerender_adapter_frames"] == 61_800
     assert rendered.metadata["renderer_output_policy"] == "preserve_silence"
-    assert "pcm_range" not in rendered.metadata
+    assert rendered.metadata["pcm_range"] == {
+        "policy": PCM_RANGE_POLICY,
+        "peak_before_clip": pytest.approx(float(np.max(np.abs(source)))),
+        "clipped_samples": 0,
+    }
 
 
 def test_kokoro_accepts_semantic_crop_before_final_waveform(
@@ -1159,16 +1166,38 @@ def test_kokoro_adapter_preserves_distinctive_final_samples(
     np.testing.assert_array_equal(rendered.audio[-5:], source[-5:])
 
 
-@pytest.mark.parametrize("bad_sample", [1.000005, -1.000005])
-def test_kokoro_adapter_rejects_overshoots_instead_of_clamping(
-    monkeypatch: pytest.MonkeyPatch, bad_sample: float
+def test_kokoro_adapter_clamps_finite_full_scale_overshoot(
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    with pytest.raises(EngineBackendError) as caught:
-        _synthesize_pcm_audio(
-            monkeypatch, np.array([0.0, bad_sample], dtype=np.float32)
-        )
+    source = np.array([0.0, -1.07402, 0.5, 1.02], dtype=np.float32)
+    rendered = _synthesize_pcm_audio(monkeypatch, source)
 
-    assert caught.value.code == "audio.sample_out_of_range"
+    np.testing.assert_array_equal(
+        rendered.audio,
+        np.array([0.0, -1.0, 0.5, 1.0], dtype=np.float32),
+    )
+    assert rendered.audio.dtype == np.float32
+    assert rendered.audio.size == source.size
+    assert rendered.metadata["pcm_range"] == {
+        "policy": PCM_RANGE_POLICY,
+        "peak_before_clip": pytest.approx(1.07402),
+        "clipped_samples": 2,
+    }
+    assert "clamped 2 sample(s)" in rendered.warnings[-1]
+
+
+def test_kokoro_adapter_output_persists_as_pcm16(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    source = np.array([0.0, -1.07402, 0.5, 1.02], dtype=np.float32)
+    rendered = _synthesize_pcm_audio(monkeypatch, source)
+    output = tmp_path / "kokoro.wav"
+
+    info = atomic_wav(output, rendered.audio, rendered.sample_rate)
+
+    assert info["frames"] == source.size
+    assert sf.info(output).subtype == "PCM_16"
+    assert sf.info(output).frames == source.size
 
 
 def test_kokoro_adapter_rejects_frame_count_mutation(

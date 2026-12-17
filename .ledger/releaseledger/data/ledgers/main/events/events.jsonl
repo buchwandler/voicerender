@@ -114,3 +114,5 @@
 {"data":{"fields":["git_commit_count","git_head_sha","git_range"]},"event":"release.updated","event_id":"event-0114","record_revisions":{"release:v0.2.15":4},"release_version":"v0.2.15","schema_version":2}
 {"data":{"new_rows":3,"preserved_reviewed_rows":1,"removed_rows":0},"event":"audit.updated","event_id":"event-0115","record_revisions":{"commit_audit_sheet":4},"release_version":"v0.2.15","schema_version":2}
 {"data":{"updated_rows":3},"event":"audit.updated","event_id":"event-0116","record_revisions":{"commit_audit_sheet":5},"release_version":"v0.2.15","schema_version":2}
+{"data":{"status":"planned"},"event":"release.created","event_id":"event-0117","record_revisions":{"release:v0.2.16":1},"release_version":"v0.2.16","schema_version":2}
+{"data":{"kind":"fixed","status":"accepted"},"entry_id":"entry-0001","event":"entry.added","event_id":"event-0118","record_revisions":{"entry:v0.2.16/entry-0001":1,"release:v0.2.16":2},"release_version":"v0.2.16","schema_version":2}
