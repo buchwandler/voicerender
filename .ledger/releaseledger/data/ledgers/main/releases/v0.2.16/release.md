@@ -3,7 +3,7 @@ schema_version: 2
 object_type: release
 versioning:
   schema_version: 1
-  revision: 2
+  revision: 3
 version: v0.2.16
 status: planned
 history_state: curated
@@ -18,10 +18,10 @@ source_refs: []
 source_count: null
 entry_count: 1
 artifact_count: 0
-git_base_ref: null
-git_base_sha: null
-git_head_ref: null
-git_head_sha: null
-git_range: null
-git_commit_count: null
+git_base_ref: v0.2.15
+git_base_sha: 5690af0abc2b7048882a1523ccea09656456effb
+git_head_ref: HEAD
+git_head_sha: 074e5114aeeeacd403b371fc219549a9e726145c
+git_range: 5690af0abc2b7048882a1523ccea09656456effb..074e5114aeeeacd403b371fc219549a9e726145c
+git_commit_count: 1
 ---

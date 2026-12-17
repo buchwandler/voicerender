@@ -1,3 +1,8 @@
+[![PyPI - Version](https://img.shields.io/pypi/v/voicerender)](https://pypi.org/project/voicerender/)
+![PyPI - Python Version](https://img.shields.io/pypi/pyversions/voicerender)
+![PyPI - Downloads](https://img.shields.io/pypi/dm/voicerender)
+[![codecov](https://codecov.io/gh/buchwandler/voicerender/graph/badge.svg?token=Qh0zqQJ3Th)](https://codecov.io/gh/buchwandler/voicerender)
+
 # VoiceRender
 
 VoiceRender executes shared [RenderPlan](https://pypi.org/project/renderplan/) files through lazy, request-level synthesis engine adapters. It provides RenderProfile lifecycle tools, no-synthesis preflight reports, exact one-item/one-WAV rendering, content-addressed reuse, and verifiable shared manifests. Audio composition, external-media resolution, mastering, and export are outside VoiceRender.
