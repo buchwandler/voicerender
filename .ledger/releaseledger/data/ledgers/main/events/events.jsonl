@@ -121,3 +121,4 @@
 {"data":{"row_count":1},"event":"audit.created","event_id":"event-0121","record_revisions":{"commit_audit_sheet":1},"release_version":"v0.2.16","schema_version":2}
 {"data":{"updated_rows":1},"event":"audit.updated","event_id":"event-0122","record_revisions":{"commit_audit_sheet":2},"release_version":"v0.2.16","schema_version":2}
 {"data":{"added_source_refs":["git:074e5114aeeeacd403b371fc219549a9e726145c"],"fields":["source_refs"],"removed_source_refs":[],"source_refs_mode":"merge"},"entry_id":"entry-0001","event":"entry.updated","event_id":"event-0123","record_revisions":{"entry:v0.2.16/entry-0001":2},"release_version":"v0.2.16","schema_version":2}
+{"data":{"kind":"added","status":"accepted"},"entry_id":"entry-0002","event":"entry.added","event_id":"event-0124","record_revisions":{"entry:v0.2.16/entry-0002":1,"release:v0.2.16":4},"release_version":"v0.2.16","schema_version":2}

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -29,6 +29,7 @@ from .engines.registry import (
 )
 from .engines.selection import EngineRequest
 from .errors import EngineError, EngineSelectionError, ProfileError
+from .lexicons_api import resolve_pronunciation_options
 from .voice_sources import (
     VoiceSource,
     managed_reference_context,
@@ -62,6 +63,9 @@ def create_render_profile(
     options: Mapping[str, Any] | None = None,
     offline: bool = False,
     refresh: bool = False,
+    lexicons: str | Sequence[str] | None = None,
+    g2lex_files: str | Path | Mapping[str, Any] | Sequence[Any] | None = None,
+    lexicon_data_policy: str | None = None,
 ) -> RenderProfile:
     """Discover a binding and seed a user-owned shared RenderProfile."""
     if not role.strip():
@@ -261,6 +265,15 @@ def create_render_profile(
     elif normalized_source is not None:
         profile_options["voice_source"] = normalized_source.as_mapping()
 
+    profile_options = resolve_pronunciation_options(
+        engine=engine,
+        language=language,
+        target=target_id,
+        options=profile_options,
+        lexicons=lexicons,
+        g2lex_files=g2lex_files,
+        lexicon_data_policy=lexicon_data_policy,
+    )
     request = EngineRequest(
         engine=engine,
         target_id=target_id,

@@ -383,6 +383,7 @@ voicerender profile create \
 ```
 
 VoiceRender pins each local file's content when creating or binding the profile. Local files take precedence over named lexicons, whose order is preserved; profile inspection and preflight show the effective stack and reject missing, changed, invalid, or incompatible sources before synthesis. The generic `--option 'lexicons=[...]'` form remains supported for existing profiles and scripts.
+See the [public pronunciation-source API guide](docs/pronunciation.md) for stable Python imports, offline behavior, validation stages, and examples for both engines.
 The enrollment paths remain distinct: **Inno** is a reference-audio voice tuner, does not require a transcript, and may accept `fmax`. **AkinVox** is transcript-conditioned cloning: it requires the exact non-empty spoken transcript, is English-only, and currently requires synthesis speed `1.0`. `voicerender voice clone --engine kokoro --target en-akinvox-cloning-v1 --reference-wav speaker.wav --transcript "Exact words spoken." --language en-US -o clone.renderprofile.toml` binds the generic transcript into AkinVox's enrollment options. Conflicting transcript sources and transcripts for Inno are rejected.
 
 ### ChatterboxSynth

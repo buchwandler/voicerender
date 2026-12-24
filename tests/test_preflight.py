@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import sys
 from collections.abc import Iterator
@@ -36,12 +37,14 @@ from voicerender.engines.base import (
 )
 from voicerender.engines.catalog import SynthesisTarget, TargetVoice
 from voicerender.engines.kittensynth import KittenSynthEngineAdapter
+from voicerender.engines.kokoro import PyKokoroEngineAdapter
 from voicerender.engines.phononsynth import PhononSynthEngineAdapter
 from voicerender.engines.pipersynth import PiperSynthEngineAdapter
 from voicerender.engines.registry import _ADAPTERS, get_adapter
 from voicerender.engines.selection import EngineRequest
 from voicerender.errors import EngineUnavailableError, SpeechRequestTooLongError
 from voicerender.events import RenderEvent, RenderEventKind
+from voicerender.lexicons import G2LexInspection
 from voicerender.preflight import (
     preflight_exit_code,
     preflight_render_plan,
@@ -1796,3 +1799,108 @@ def test_kokoro_preflight_rejects_missing_character_semantics_before_synthesis(
     assert adapter.open_count == 0
     assert adapter.measured_texts == []
     assert adapter.synthesized_texts == []
+
+
+def test_preflight_rechecks_pinned_g2lex_content_without_repinning(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    from voicerender import models
+
+    source = tmp_path / "pinned.g2lex"
+    source.write_bytes(b"first content")
+    pinned_sha = "sha256:" + hashlib.sha256(source.read_bytes()).hexdigest()
+    model = SimpleNamespace(
+        id=_TARGET_ID,
+        source="github",
+        languages=("en", "fr"),
+        voices=("voice-a",),
+        default_voice="voice-a",
+        voice_details=(),
+        qualities=("fp32",),
+        sample_rate=24000,
+        max_tokens=512,
+        distribution_id="preflight-test-r1",
+        metadata={},
+    )
+    monkeypatch.setattr(models, "get_model_info", lambda *args, **kwargs: (model, ()))
+
+    adapter = PyKokoroEngineAdapter()
+    probe = EngineApiProbe(
+        engine="kokoro",
+        package="pykokoro",
+        compatible=True,
+        status="ready",
+        expected_api_version=1,
+        api_version=1,
+        contract_source="explicit",
+    )
+    monkeypatch.setattr(adapter, "probe_api", lambda: probe)
+    monkeypatch.setattr(
+        adapter,
+        "capabilities",
+        lambda: EngineCapabilities(
+            id="kokoro",
+            supports_request_measurement=False,
+            supports_linguistic_tokens=True,
+        ),
+    )
+    monkeypatch.setattr(
+        adapter,
+        "resolve",
+        lambda request: (
+            EngineSelection(
+                engine="kokoro",
+                target_id=request.target_id or _TARGET_ID,
+                language=request.language or "en-US",
+                voice=request.voice,
+                options=request.options,
+            ),
+            (),
+        ),
+    )
+    monkeypatch.setattr(adapter, "target_metadata", lambda _selection: {})
+
+    def inspect(path: str) -> G2LexInspection:
+        resolved = Path(path).resolve()
+        return G2LexInspection(
+            engine="kokoro",
+            path=resolved,
+            valid=True,
+            compatible=True,
+            sha256="sha256:" + hashlib.sha256(resolved.read_bytes()).hexdigest(),
+            language="en-US",
+            phoneme_encoding="ipa",
+            metadata={"language": "en-US", "phoneme_encoding": "ipa"},
+        )
+
+    monkeypatch.setattr(adapter, "inspect_g2lex_file", inspect)
+    monkeypatch.setitem(_ADAPTERS, "kokoro", adapter)
+    binding = {
+        "renderer": "kokoro",
+        "target_id": _TARGET_ID,
+        "voice": "voice-a",
+        "options": {"g2lex_files": [{"path": source.as_posix(), "sha256": pinned_sha}]},
+    }
+    plan = _plan(("Pinned source", True, "sentence"), binding=binding)
+    item = replace(
+        plan.flow[0],
+        segment_id=None,
+        tokens=TokenBundle(
+            span=((0, len("Pinned source")),),
+            pos=("NOUN",),
+            tag=("NN",),
+            lemma=((0, "Pinned source"),),
+            morph=((0, "Number=Sing"),),
+        ),
+    )
+    plan = replace(plan, flow=(item,), plan_id=None).with_identity()
+
+    unchanged = preflight_render_plan(plan, tmp_path / "unchanged-pin.toml")
+    assert unchanged.status == "ok", unchanged.checks
+
+    source.write_bytes(b"changed content")
+    changed = preflight_render_plan(plan, tmp_path / "changed-pin.toml")
+    assert changed.status == "reject"
+    assert changed.checks[0].status == "error"
+    assert "pykokoro.g2lex_sha256_mismatch" in changed.checks[0].detail

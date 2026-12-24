@@ -58,6 +58,9 @@ version_file = "voicerender/_version.py"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = [
+    "native_pronunciation: optional native G2Lex frontend integration (run with VOICERENDER_RUN_NATIVE_PRONUNCIATION=1)",
+]
 
 
 [tool.ruff]

@@ -36,6 +36,7 @@ class _Adapter:
         self.discovery_args = None
         self.inspected_path = None
         self.inspection = {
+            "valid": True,
             "path": "/unused.g2lex",
             "sha256": "sha256:" + "a" * 64,
             "logical_sha256": "sha256:" + "b" * 64,
@@ -62,7 +63,7 @@ def test_lexicon_list_and_inspect_json_preserve_catalog_fields(
     monkeypatch, capsys
 ) -> None:
     adapter = _Adapter()
-    monkeypatch.setattr(cli, "get_adapter", lambda engine: adapter)
+    monkeypatch.setattr("voicerender.lexicons_api.get_adapter", lambda _engine: adapter)
 
     assert (
         cli.main(
@@ -100,7 +101,7 @@ def test_inspect_file_uses_engine_bridge_and_emits_stable_json(
     monkeypatch, capsys, tmp_path
 ):
     adapter = _Adapter()
-    monkeypatch.setattr(cli, "get_adapter", lambda engine: adapter)
+    monkeypatch.setattr("voicerender.lexicons_api.get_adapter", lambda _engine: adapter)
     source = tmp_path / "local.g2lex"
     source.write_bytes(b"fixture")
 
@@ -115,7 +116,7 @@ def test_profile_create_pins_and_persists_ordered_pronunciation_sources(
     monkeypatch, capsys, tmp_path
 ):
     adapter = _Adapter()
-    monkeypatch.setattr(cli, "get_adapter", lambda engine: adapter)
+    monkeypatch.setattr("voicerender.lexicons_api.get_adapter", lambda engine: adapter)
     source = tmp_path / "custom.g2lex"
     source.write_bytes(b"fixture")
     output = tmp_path / "profile"
@@ -211,13 +212,18 @@ def test_profile_pronunciation_flags_reject_duplicates_and_generic_conflicts(
     for extra in (
         ["--lexicon", "gold", "--lexicon", "gold"],
         ["--lexicon", "gold", "--option", 'lexicons=["lexhint"]'],
-        ["--lexicon-data-policy", "auto", "--option", 'lexicon_data_policy="auto"'],
+        [
+            "--lexicon-data-policy",
+            "auto",
+            "--option",
+            'lexicon_data_policy="installed-only"',
+        ],
     ):
         assert cli.main([*base, *extra]) == 1
         assert json.loads(capsys.readouterr().out)["status"] == "error"
 
     adapter = _Adapter()
-    monkeypatch.setattr(cli, "get_adapter", lambda engine: adapter)
+    monkeypatch.setattr("voicerender.lexicons_api.get_adapter", lambda engine: adapter)
     source = tmp_path / "duplicate.g2lex"
     source.write_bytes(b"fixture")
     assert cli.main([*base, "--g2lex", str(source), "--g2lex", str(source)]) == 1
@@ -266,6 +272,81 @@ def test_generic_lexicons_option_remains_backward_compatible(
     assert captured["options"]["lexicons"] == ["gold"]
 
 
+def test_cli_and_direct_profile_creation_have_identical_pronunciation_identity(
+    monkeypatch, capsys, tmp_path
+):
+    from voicerender.engines.base import RenderProfileFragment
+    from voicerender.engines.selection import EngineRequest
+    from voicerender.renderprofile import create_render_profile
+
+    adapter = SimpleNamespace(
+        capabilities=lambda: SimpleNamespace(supports_lexicons=True)
+    )
+    monkeypatch.setattr("voicerender.lexicons_api.get_adapter", lambda _engine: adapter)
+
+    def resolve_fragment(
+        request: EngineRequest,
+    ) -> tuple[None, RenderProfileFragment]:
+        return None, RenderProfileFragment(
+            binding={
+                "renderer": request.engine,
+                "target_id": request.target_id,
+                "voice": request.voice,
+                "options": dict(request.options),
+            },
+            token_fields=(),
+            frontend="kokoro",
+            pronunciation="native",
+        )
+
+    monkeypatch.setattr("voicerender.renderprofile._resolve_fragment", resolve_fragment)
+    options = {"g2p_fallback": "espeak", "short_sentence": "off"}
+    direct = create_render_profile(
+        engine="kokoro",
+        target_id="v1.0",
+        language="en-US",
+        voice="af_heart",
+        options=options,
+        lexicons=["public-en"],
+        lexicon_data_policy="installed-only",
+    )
+    output = tmp_path / "parity.renderprofile.toml"
+
+    assert (
+        cli.main(
+            [
+                "profile",
+                "create",
+                "--engine",
+                "kokoro",
+                "--target",
+                "v1.0",
+                "--language",
+                "en-US",
+                "--voice",
+                "af_heart",
+                "--lexicon",
+                "public-en",
+                "--lexicon-data-policy",
+                "installed-only",
+                "--short-sentence",
+                "off",
+                "--option",
+                'g2p_fallback="espeak"',
+                "--output",
+                str(output),
+                "--json",
+            ]
+        )
+        == 0
+    )
+    payload = json.loads(capsys.readouterr().out)
+    loaded = load_render_profile(output)
+
+    assert loaded.profile_id == direct.profile_id == payload["profile_id"]
+    assert loaded.roles["narrator"].binding == direct.roles["narrator"].binding
+
+
 def test_bind_and_role_set_parsers_expose_dedicated_flags(tmp_path: Path) -> None:
     source = str(tmp_path / "profile.renderprofile.toml")
     for command in ("bind", "role"):
@@ -302,7 +383,7 @@ def test_kitten_profile_create_pins_local_g2lex_and_preserves_policy(
     monkeypatch, capsys, tmp_path
 ):
     adapter = _Adapter()
-    monkeypatch.setattr(cli, "get_adapter", lambda engine: adapter)
+    monkeypatch.setattr("voicerender.lexicons_api.get_adapter", lambda engine: adapter)
     source = tmp_path / "kitten.g2lex"
     source.write_bytes(b"kitten pronunciation fixture")
     captured = {}
@@ -369,7 +450,9 @@ def test_kitten_profile_inspection_includes_effective_pronunciation_stack(
                 "local_g2lex": [{"path": "local.g2lex", "status": "valid"}],
             }
 
-    monkeypatch.setattr(cli, "get_adapter", lambda engine: KittenAdapter())
+    monkeypatch.setattr(
+        "voicerender.lexicons_api.get_adapter", lambda engine: KittenAdapter()
+    )
     role = RoleProfile(
         language="en-US",
         binding={
@@ -397,7 +480,7 @@ def test_inspect_file_preserves_adapter_invalidity(monkeypatch, capsys, tmp_path
     adapter.inspection["valid"] = False
     adapter.inspection["compatible"] = False
     adapter.inspection["reason"] = "invalid G2Lex"
-    monkeypatch.setattr(cli, "get_adapter", lambda engine: adapter)
+    monkeypatch.setattr("voicerender.lexicons_api.get_adapter", lambda _engine: adapter)
     source = tmp_path / "invalid.g2lex"
     source.write_bytes(b"invalid")
 
@@ -414,7 +497,7 @@ def test_profile_create_rejects_invalid_local_g2lex_before_pinning(
     adapter = _Adapter()
     adapter.inspection["valid"] = False
     adapter.inspection["reason"] = "invalid G2Lex"
-    monkeypatch.setattr(cli, "get_adapter", lambda engine: adapter)
+    monkeypatch.setattr("voicerender.lexicons_api.get_adapter", lambda engine: adapter)
     monkeypatch.setattr(
         cli,
         "create_render_profile",
@@ -448,3 +531,17 @@ def test_profile_create_rejects_invalid_local_g2lex_before_pinning(
     payload = json.loads(capsys.readouterr().out)
     assert payload["status"] == "error"
     assert "invalid G2Lex" in payload["error"]
+
+
+def test_lexicon_list_preserves_typed_unsupported_diagnostics(
+    monkeypatch, capsys
+) -> None:
+    adapter = SimpleNamespace(
+        capabilities=lambda: SimpleNamespace(supports_lexicons=False)
+    )
+    monkeypatch.setattr("voicerender.lexicons_api.get_adapter", lambda _engine: adapter)
+
+    assert cli.main(["lexicons", "list", "--engine", "piper", "--json"]) == 1
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["status"] == "error"
+    assert payload["error_code"] == "pronunciation.unsupported_capability"

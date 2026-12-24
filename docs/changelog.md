@@ -2,6 +2,10 @@
 
 ## [v0.2.16] - Unreleased
 
+### Added
+
+- Added a public pronunciation-source API for Kokoro and Kitten
+
 ### Fixed
 
 - Fixed Kokoro rendering to honor VoiceRender's declared PCM full-scale clamp policy

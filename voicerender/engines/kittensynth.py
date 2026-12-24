@@ -177,10 +177,19 @@ def _language_values(value: Any) -> tuple[str, str, str]:
     return base or "unknown", normalized or base or "unknown", raw
 
 
+def _string_tuple(value: Any) -> tuple[str, ...]:
+    if not isinstance(value, (tuple, list)):
+        return ()
+    return tuple(item for item in value if isinstance(item, str) and item)
+
+
 def _target_from_model(model: Any) -> SynthesisTarget:
     language, locale, raw_language = _language_values(model.language)
     quality = model.quality
     voices = tuple(str(voice) for voice in model.voice_ids)
+    languages = _string_tuple(model.metadata.get("language_codes"))
+    if not languages and locale != "unknown":
+        languages = (locale,)
     display_name = str(model.display_name)
     if model.version:
         display_name = f"{display_name} {model.version}"
@@ -214,7 +223,7 @@ def _target_from_model(model: Any) -> SynthesisTarget:
         engine="kitten",
         id=str(model.id),
         display_name=display_name,
-        languages=(locale,) if locale and locale != "unknown" else (),
+        languages=languages,
         status="ready",
         runtime_available=bool(model.runtime_available),
         sample_rate=model.sample_rate,
@@ -226,6 +235,7 @@ def _target_from_model(model: Any) -> SynthesisTarget:
                 language=language_base(voice.language) or language,
                 locale=normalize_locale_tag(voice.locale) or locale,
                 language_label=str(voice.language_label or raw_language),
+                languages=_string_tuple(getattr(voice, "languages", ())),
             )
             for voice in model.voices
         ),

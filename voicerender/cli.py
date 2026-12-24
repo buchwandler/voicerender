@@ -44,11 +44,17 @@ from .errors import (
     EngineUnavailableError,
     InvalidEngineOptionError,
     InvalidEngineVoiceError,
-    ProfileError,
     UnsupportedSynthesisFeatureError,
     VoiceRenderError,
 )
 from .events import RenderEvent, RenderEventKind
+from .lexicons_api import (
+    discover_lexicons,
+    inspect_g2lex_file,
+    inspect_lexicon,
+    inspect_pronunciation_stack,
+    resolve_pronunciation_options,
+)
 from .models_api import (
     ModelInstallRequest,
     ModelInstallResult,
@@ -986,153 +992,25 @@ def _json_options(entries: list[str], *, label: str = "--option") -> dict[str, A
     return result
 
 
-def _inspection_to_dict(inspection: Any) -> dict[str, Any]:
-    to_dict = getattr(inspection, "to_dict", None)
-    if callable(to_dict):
-        value = to_dict()
-    elif isinstance(inspection, Mapping):
-        value = dict(inspection)
-    else:
-        raise TypeError("Engine returned an invalid G2Lex inspection result")
-    if not isinstance(value, Mapping):
-        raise TypeError("Engine returned an invalid G2Lex inspection result")
-    return dict(value)
-
-
-def _pin_g2lex_files(adapter: Any, files: Any, language: str) -> list[dict[str, str]]:
-    if isinstance(files, (str, Path, Mapping)):
-        entries = (files,)
-    else:
-        try:
-            entries = tuple(files)
-        except TypeError as exc:
-            raise ValueError(
-                "g2lex_files must be a sequence of file paths or tables"
-            ) from exc
-    pinned: list[dict[str, str]] = []
-    seen_paths: set[str] = set()
-    requested_language = language.strip().casefold().replace("_", "-")
-    inspector = getattr(adapter, "inspect_g2lex_file", None)
-    if not callable(inspector):
-        raise TypeError(
-            f"Engine {adapter.id!r} does not support local G2Lex inspection"
-        )
-    for entry in entries:
-        if isinstance(entry, Mapping):
-            raw_path = entry.get("path")
-            expected_sha256 = entry.get("sha256")
-            expected_logical_sha256 = entry.get("logical_sha256")
-        else:
-            raw_path = entry
-            expected_sha256 = None
-            expected_logical_sha256 = None
-        if not isinstance(raw_path, (str, Path)) or not str(raw_path).strip():
-            raise ValueError("Each G2Lex file reference requires a non-empty path")
-        path = Path(raw_path).expanduser().resolve(strict=True)
-        path_key = str(path)
-        if path_key in seen_paths:
-            raise ValueError(f"Duplicate G2Lex file path: {path}")
-        seen_paths.add(path_key)
-        details = _inspection_to_dict(inspector(str(path)))
-        if details.get("valid") is False:
-            raise ValueError(
-                str(details.get("reason") or f"G2Lex file {path} is invalid")
-            )
-        if details.get("compatible") is False:
-            raise ValueError(
-                str(details.get("reason") or f"G2Lex file {path} is incompatible")
-            )
-        metadata = details.get("metadata")
-        if not isinstance(metadata, Mapping):
-            raise TypeError(f"G2Lex inspection for {path} has no metadata table")
-        actual_sha256 = details.get("sha256")
-        actual_logical_sha256 = details.get("logical_sha256")
-        if not isinstance(actual_sha256, str) or not actual_sha256:
-            raise ValueError(f"G2Lex inspection for {path} has no content SHA-256")
-        if expected_sha256 is not None and _hash_key(expected_sha256) != _hash_key(
-            actual_sha256
-        ):
-            raise ValueError(f"G2Lex file changed since it was pinned: {path}")
-        if expected_logical_sha256 is not None and _hash_key(
-            expected_logical_sha256
-        ) != _hash_key(actual_logical_sha256 or ""):
-            raise ValueError(
-                f"G2Lex logical content changed since it was pinned: {path}"
-            )
-        file_language = metadata.get("language") or metadata.get("locale")
-        if not isinstance(file_language, str) or not file_language.strip():
-            raise ValueError(f"G2Lex file {path} has no language metadata")
-        normalized_file_language = file_language.strip().casefold().replace("_", "-")
-        if normalized_file_language != requested_language:
-            raise ValueError(
-                f"G2Lex file {path} is for {normalized_file_language!r}, "
-                f"not profile language {requested_language!r}"
-            )
-        encoding = metadata.get("phoneme_encoding")
-        if not isinstance(encoding, str) or not encoding.strip():
-            raise ValueError(f"G2Lex file {path} has no phoneme_encoding metadata")
-        ref = {"path": str(path), "sha256": actual_sha256}
-        if actual_logical_sha256 is not None:
-            ref["logical_sha256"] = str(actual_logical_sha256)
-        ref["language"] = normalized_file_language
-        ref["phoneme_encoding"] = encoding.strip().casefold()
-        pinned.append(ref)
-    return pinned
-
-
-def _hash_key(value: Any) -> str:
-    if not isinstance(value, str):
-        return ""
-    return value.strip().casefold().removeprefix("sha256:")
-
-
 def _profile_pronunciation_options(
     engine: str,
     language: str,
     options: Mapping[str, Any],
     *,
+    target: str | None,
     lexicon_names: list[str],
     g2lex_paths: list[Path],
     lexicon_data_policy: str | None,
 ) -> dict[str, Any]:
-    result = dict(options)
-    if lexicon_names and "lexicons" in result:
-        raise ValueError("--lexicon conflicts with generic --option lexicons=...")
-    if g2lex_paths and "g2lex_files" in result:
-        raise ValueError("--g2lex conflicts with generic --option g2lex_files=...")
-    if lexicon_data_policy is not None and "lexicon_data_policy" in result:
-        raise ValueError(
-            "--lexicon-data-policy conflicts with generic --option lexicon_data_policy=..."
-        )
-    normalized_names = [name.strip() for name in lexicon_names]
-    if any(not name for name in normalized_names):
-        raise ValueError("--lexicon values must not be empty")
-    seen_names: set[str] = set()
-    for name in normalized_names:
-        key = name.casefold()
-        if key in seen_names:
-            raise ValueError(f"Duplicate --lexicon selector: {name}")
-        seen_names.add(key)
-    if normalized_names:
-        result["lexicons"] = normalized_names
-    if lexicon_data_policy is not None:
-        result["lexicon_data_policy"] = lexicon_data_policy
-
-    raw_files: Any = g2lex_paths if g2lex_paths else result.get("g2lex_files")
-    if raw_files is not None:
-        adapter = get_adapter(engine)
-        if not adapter.capabilities().supports_lexicons:
-            raise ValueError(
-                f"Engine {engine!r} does not support pronunciation lexicons"
-            )
-        result["g2lex_files"] = _pin_g2lex_files(adapter, raw_files, language)
-    elif normalized_names or lexicon_data_policy is not None:
-        adapter = get_adapter(engine)
-        if not adapter.capabilities().supports_lexicons:
-            raise ValueError(
-                f"Engine {engine!r} does not support pronunciation lexicons"
-            )
-    return result
+    return resolve_pronunciation_options(
+        engine=engine,
+        language=language,
+        target=target,
+        options=options,
+        lexicons=lexicon_names or None,
+        g2lex_files=g2lex_paths or None,
+        lexicon_data_policy=lexicon_data_policy,
+    )
 
 
 def _profile_short_sentence_option(
@@ -1162,41 +1040,29 @@ def _profile_short_sentence_option(
 
 def _pronunciation_stack_for_binding(
     binding: Mapping[str, Any], language: str
-) -> dict[str, Any] | None:
-    renderer = binding.get("renderer")
-    if not isinstance(renderer, str):
-        return None
-    try:
-        adapter = get_adapter(renderer)
-    except (ImportError, ProfileError):
-        return None
-    reader = getattr(adapter, "pronunciation_stack", None)
-    if not callable(reader):
-        return None
+) -> dict[str, Any]:
+    stack = inspect_pronunciation_stack(binding, language=language)
+    payload = stack.to_dict()
+    payload["target_id"] = payload["target"]
+    payload["local_g2lex"] = [
+        source.to_dict() for source in stack.sources if source.kind == "local_g2lex"
+    ]
+    payload["named_lexicons"] = [
+        source.to_dict() for source in stack.sources if source.kind == "named_lexicon"
+    ]
     options = binding.get("options", {})
-    if not isinstance(options, Mapping):
-        return {
-            "engine": renderer,
-            "language": language,
-            "error": "invalid options table",
-        }
-    try:
-        return dict(
-            reader(
-                language=language,
-                target_id=str(binding.get("target_id", "unknown")),
-                options=options,
-            )
-        )
-    except (
-        AttributeError,
-        EngineError,
-        ImportError,
-        OSError,
-        TypeError,
-        ValueError,
-    ) as exc:
-        return {"engine": renderer, "language": language, "error": str(exc)}
+    if isinstance(options, Mapping):
+        for key in (
+            "lexicon_data_policy",
+            "g2p_fallback",
+            "resolve_heteronyms",
+            "heteronym_policy",
+        ):
+            if key in options:
+                payload[key] = options[key]
+    if stack.diagnostics:
+        payload["error"] = "; ".join(stack.diagnostics)
+    return payload
 
 
 def _pronunciation_stacks_for_plan(plan: Any) -> list[dict[str, Any]]:
@@ -2461,16 +2327,14 @@ def main(argv: list[str] | None = None) -> int:
                 return 0
 
         if args.command == "lexicons":
-            adapter = get_adapter(args.engine)
             if args.lexicons_command == "inspect-file":
-                inspector = getattr(adapter, "inspect_g2lex_file", None)
-                if not callable(inspector):
-                    raise ValueError(
-                        f"Engine {adapter.id!r} does not support local G2Lex inspection"
-                    )
-                payload = _inspection_to_dict(inspector(str(args.path)))
-                if "valid" not in payload:
-                    payload["valid"] = True
+                inspection = inspect_g2lex_file(args.path, engine=args.engine)
+                payload = inspection.to_dict()
+                payload.pop("engine", None)
+                payload.pop("diagnostics", None)
+                payload = {
+                    key: value for key, value in payload.items() if value is not None
+                }
                 if args.json:
                     print(
                         json.dumps(
@@ -2487,30 +2351,17 @@ def main(argv: list[str] | None = None) -> int:
                             print(f"  {key}: {metadata[key]}")
                 return 0
 
-            discover = getattr(adapter, "discover_lexicons", None)
-            if not callable(discover):
-                raise ValueError(
-                    f"Engine {adapter.id!r} does not support named lexicon discovery"
-                )
-            entries, _ = discover(
-                language=args.lang,
-                model=args.target,
-                offline=args.offline,
-                refresh=args.refresh,
-                preference=args.preference,
-            )
-            rows = [_inspection_to_dict(entry) for entry in entries]
             if args.lexicons_command == "inspect":
-                entry = next(
-                    (item for item in entries if item.selector == args.selector), None
+                entry = inspect_lexicon(
+                    args.selector,
+                    engine=args.engine,
+                    language=args.lang,
+                    target=args.target,
+                    offline=args.offline,
+                    refresh=args.refresh,
+                    preference=args.preference,
                 )
-                if entry is None:
-                    available = ", ".join(item.selector for item in entries) or "none"
-                    raise ValueError(
-                        f"Lexicon selector {args.selector!r} is not available for {args.lang or 'all languages'}. "
-                        f"Available selectors: {available}"
-                    )
-                payload = _inspection_to_dict(entry)
+                payload = entry.to_dict()
                 if args.json:
                     print(
                         json.dumps(
@@ -2521,22 +2372,32 @@ def main(argv: list[str] | None = None) -> int:
                     for key, value in payload.items():
                         print(f"{key}: {_display_cli_value(value)}")
                 return 0
+
+            lexicon_result = discover_lexicons(
+                engine=args.engine,
+                language=args.lang,
+                target=args.target,
+                offline=args.offline,
+                refresh=args.refresh,
+                preference=args.preference,
+            )
             if args.json:
+                rows = [entry.to_dict() for entry in lexicon_result.entries]
                 print(json.dumps(rows, ensure_ascii=False, indent=2, sort_keys=True))
             else:
                 print(
                     "SELECTOR\tLANGUAGE\tDEFAULT\tINSTALLED\tENCODING\tBACKEND\tASSET ID\tMODEL SUPPORT"
                 )
-                for item in entries:
+                for lexicon_entry in lexicon_result.entries:
                     installed = (
                         "unknown"
-                        if item.installed is None
-                        else str(item.installed).lower()
+                        if lexicon_entry.installed is None
+                        else str(lexicon_entry.installed).lower()
                     )
                     print(
-                        f"{item.selector}\t{item.locale}\t{str(item.default).lower()}\t{installed}\t"
-                        f"{item.phoneme_encoding or '-'}\t{item.data_backend or '-'}\t"
-                        f"{item.asset_id or '-'}\t{item.model_support}"
+                        f"{lexicon_entry.selector}\t{lexicon_entry.locale}\t{str(lexicon_entry.default).lower()}\t{installed}\t"
+                        f"{lexicon_entry.phoneme_encoding or '-'}\t{lexicon_entry.data_backend or '-'}\t"
+                        f"{lexicon_entry.asset_id or '-'}\t{lexicon_entry.model_support}"
                     )
             return 0
 
@@ -2783,6 +2644,7 @@ def main(argv: list[str] | None = None) -> int:
                     args.engine,
                     args.language,
                     _json_options(args.option),
+                    target=args.target,
                     lexicon_names=args.lexicon,
                     g2lex_paths=args.g2lex,
                     lexicon_data_policy=args.lexicon_data_policy,
@@ -2930,6 +2792,7 @@ def main(argv: list[str] | None = None) -> int:
                             args.engine,
                             args.language,
                             _json_options(args.option),
+                            target=args.target,
                             lexicon_names=args.lexicon,
                             g2lex_paths=args.g2lex,
                             lexicon_data_policy=args.lexicon_data_policy,

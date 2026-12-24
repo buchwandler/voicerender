@@ -24,6 +24,7 @@ from voicerender.errors import (
     SpeechRequestTooLongError,
 )
 from voicerender.renderplan_input import PreflightDisposition, classify_measurement
+from voicerender.voices_api import list_voices
 
 
 class _FakeVoice:
@@ -535,3 +536,51 @@ def test_canonical_identity_contains_versioned_pcm_range_policy(
     identity = KittenSynthEngineAdapter().canonical_synthesis_identity(selection)
 
     assert identity["pcm_range_policy"] == KITTEN_PCM_RANGE_POLICY
+
+
+def test_multilingual_discovery_projects_model_and_voice_languages(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    model = _discovered_model(metadata={"language_codes": ["da", "en"]})
+    model.id = "kitten-tts-2-mini"
+    model.display_name = "Kitten TTS 2 Mini"
+    model.language = "multi"
+    model.voice_ids = ("da-freja", "en-danny")
+    model.voices = (
+        SimpleNamespace(
+            id="da-freja",
+            gender="unknown",
+            language="da",
+            locale="da",
+            language_label="Danish",
+            languages=("da",),
+        ),
+        SimpleNamespace(
+            id="en-danny",
+            gender="unknown",
+            language="en",
+            locale="en",
+            language_label="English",
+            languages=("en",),
+        ),
+    )
+
+    target = _target_from_model(model)
+    monkeypatch.setattr(
+        "voicerender.voices_api.discover_targets", lambda *args, **kwargs: (target,)
+    )
+    english_voices = list_voices(engine="kitten", target_id=target.id, language="en")
+
+    assert target.languages == ("da", "en")
+    assert tuple(detail.languages for detail in target.voice_details) == (
+        ("da",),
+        ("en",),
+    )
+    assert tuple(voice.voice for voice in english_voices) == ("en-danny",)
+    assert english_voices[0].languages == ("en",)
+
+
+def test_legacy_discovery_falls_back_to_model_locale_languages() -> None:
+    target = _target_from_model(_discovered_model())
+
+    assert target.languages == ("en-us",)

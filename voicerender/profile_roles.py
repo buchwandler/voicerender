@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -33,6 +33,9 @@ def set_profile_role(
     voice_source: Mapping[str, Any] | None = None,
     transcript: str | None = None,
     options: Mapping[str, Any] | None = None,
+    lexicons: str | Sequence[str] | None = None,
+    g2lex_files: str | Path | Mapping[str, Any] | Sequence[Any] | None = None,
+    lexicon_data_policy: str | None = None,
     offline: bool = False,
     refresh: bool = False,
     make_default: bool = False,
@@ -52,6 +55,9 @@ def set_profile_role(
         options=options,
         offline=offline,
         refresh=refresh,
+        lexicons=lexicons,
+        g2lex_files=g2lex_files,
+        lexicon_data_policy=lexicon_data_policy,
     )
     roles = dict(original.roles)
     roles[role] = proposed.roles[role]

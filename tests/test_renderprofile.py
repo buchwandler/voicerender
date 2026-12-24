@@ -3,6 +3,7 @@ from __future__ import annotations
 from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -454,3 +455,55 @@ def test_kittensynth_authoritative_capacity_survives_profile_refresh(
         role.binding["renderer_metadata"]["capacity_policy_revision"]
         == "kitten.capacity.v2"
     )
+
+
+def test_create_render_profile_uses_canonical_pronunciation_options(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    adapter = SimpleNamespace(
+        capabilities=lambda: EngineCapabilities(id="kokoro", supports_lexicons=True)
+    )
+    monkeypatch.setattr("voicerender.lexicons_api.get_adapter", lambda _engine: adapter)
+
+    def resolve_fragment(request: EngineRequest):
+        selection = EngineSelection(
+            engine=request.engine,
+            target_id=request.target_id or "v1.0",
+            language=request.language or "en-US",
+            voice=request.voice,
+            options=request.options,
+        )
+        fragment = RenderProfileFragment(
+            binding={
+                "renderer": request.engine,
+                "target_id": request.target_id,
+                "voice": request.voice,
+                "options": dict(request.options),
+            },
+            token_fields=(),
+            frontend="kokoro",
+            pronunciation="native",
+        )
+        return selection, fragment
+
+    monkeypatch.setattr("voicerender.renderprofile._resolve_fragment", resolve_fragment)
+    options = {"lexicons": " public-en ", "short_sentence": "off"}
+
+    profile = create_render_profile(
+        engine="kokoro",
+        target_id="v1.0",
+        language="en-US",
+        voice="af_heart",
+        options=options,
+    )
+    binding_options = profile.roles["narrator"].binding["options"]
+
+    assert binding_options["lexicons"] == ["public-en"]
+    assert binding_options["short_sentence"] == "off"
+    assert options == {"lexicons": " public-en ", "short_sentence": "off"}
+    path = tmp_path / "canonical.renderprofile.toml"
+    save_render_profile(profile, path)
+    loaded = load_render_profile(path)
+    assert loaded.profile_id == profile.profile_id
+    assert loaded.roles["narrator"].binding["options"] == binding_options

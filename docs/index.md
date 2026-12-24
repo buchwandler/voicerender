@@ -7,6 +7,7 @@ VoiceRender consumes shared RenderPlan and RenderProfile contracts. See `README.
 
 renderprofile
 changelog
+pronunciation
 ```
 
 ## Engine and voice control

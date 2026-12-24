@@ -30,7 +30,12 @@ from voicerender.profile_roles import (
     set_default_profile_role,
     set_profile_role,
 )
-from voicerender.renderprofile import create_render_profile, validate_render_profile
+from voicerender.renderprofile import (
+    create_render_profile,
+    load_render_profile,
+    save_render_profile,
+    validate_render_profile,
+)
 from voicerender.voice_sources import (
     local_reference_source,
     managed_reference_context,
@@ -433,3 +438,43 @@ def test_profile_transcript_requires_reference_source(
             voice="voice-a",
             transcript="Not a reference transcript.",
         )
+
+
+def test_set_role_canonicalizes_pronunciation_and_preserves_profile_state(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    profile = _profile(monkeypatch)
+    original_narrator = profile.roles["narrator"]
+    api_adapter = SimpleNamespace(
+        capabilities=lambda: EngineCapabilities(id="role-test", supports_lexicons=True)
+    )
+    monkeypatch.setattr(
+        "voicerender.lexicons_api.get_adapter", lambda _engine: api_adapter
+    )
+
+    updated = set_profile_role(
+        profile,
+        "guest",
+        engine="role-test",
+        target_id="target-v1",
+        language="en-GB",
+        voice="voice-b",
+        options={"style": "warm"},
+        lexicons=[" public-en "],
+    )
+
+    guest_options = updated.roles["guest"].binding["options"]
+    assert guest_options == {"style": "warm", "lexicons": ["public-en"]}
+    assert updated.roles["narrator"] is original_narrator
+    assert updated.planning == profile.planning
+    assert updated.pauses == profile.pauses
+    assert updated.default_role == profile.default_role
+    assert updated.profile_id == updated.computed_id()
+    assert updated.profile_id != profile.profile_id
+
+    path = tmp_path / "role-pronunciation.renderprofile.toml"
+    save_render_profile(updated, path)
+    loaded = load_render_profile(path)
+    assert loaded.profile_id == updated.profile_id
+    assert loaded.roles["guest"].binding["options"] == guest_options

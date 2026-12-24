@@ -57,6 +57,40 @@ def test_pykokoro_minimum_version_is_01014() -> None:
     assert not _version_supported("0.11.0")
 
 
+def test_pykokoro_validated_g2lex_inspection_adds_explicit_validity(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    module = ModuleType("pykokoro")
+    module.inspect_g2lex_file = lambda _path: SimpleNamespace(
+        sha256="sha256:" + "a" * 64,
+        logical_sha256="sha256:" + "b" * 64,
+        metadata={"language": "en-US", "phoneme_encoding": "ipa"},
+    )
+    monkeypatch.setitem(sys.modules, "pykokoro", module)
+
+    inspection = PyKokoroEngineAdapter().inspect_g2lex_file("local.g2lex")
+
+    assert inspection["valid"] is True
+    assert inspection["sha256"] == "sha256:" + "a" * 64
+
+
+def test_pykokoro_explicit_invalid_g2lex_inspection_stays_invalid(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    module = ModuleType("pykokoro")
+    module.inspect_g2lex_file = lambda _path: SimpleNamespace(
+        valid=False,
+        sha256="sha256:" + "a" * 64,
+        logical_sha256="sha256:" + "b" * 64,
+        metadata={"language": "en-US", "phoneme_encoding": "ipa"},
+    )
+    monkeypatch.setitem(sys.modules, "pykokoro", module)
+
+    inspection = PyKokoroEngineAdapter().inspect_g2lex_file("invalid.g2lex")
+
+    assert inspection["valid"] is False
+
+
 def test_akinvox_voice_languages_are_projected_from_discovery() -> None:
     english_voices = (
         "AV_ariala",
@@ -1687,9 +1721,19 @@ def test_local_g2lex_content_hash_changes_synthesis_identity(
         options={"g2lex_files": [{"path": str(path)}]},
     )
     first = adapter.canonical_synthesis_identity(selection)
+    moved_path = tmp_path / "moved.g2lex"
+    moved_path.write_bytes(b"first")
+    moved_selection = EngineSelection(
+        engine="kokoro",
+        target_id="kokoro-test",
+        language="en-US",
+        options={"g2lex_files": [{"path": str(moved_path)}]},
+    )
+    moved_identity = adapter.canonical_synthesis_identity(moved_selection)
     path.write_bytes(b"second")
     second = adapter.canonical_synthesis_identity(selection)
 
+    assert first == moved_identity
     assert first["local_pronunciation_sources"] != second["local_pronunciation_sources"]
 
 

@@ -1487,7 +1487,30 @@ class PyKokoroEngineAdapter:
                 "Installed PyKokoro does not expose local G2Lex inspection",
                 code="pykokoro.g2lex_inspection_unavailable",
             )
-        return inspector(path)
+        inspection = inspector(path)
+        if isinstance(inspection, Mapping):
+            if (
+                "valid" in inspection
+                or "sha256" not in inspection
+                or "metadata" not in inspection
+            ):
+                return inspection
+            return {**inspection, "valid": True}
+        if not hasattr(inspection, "sha256") or not hasattr(inspection, "metadata"):
+            return inspection
+
+        return {
+            "valid": getattr(inspection, "valid", True),
+            "path": getattr(inspection, "path", path),
+            "sha256": inspection.sha256,
+            "logical_sha256": getattr(inspection, "logical_sha256", None),
+            "metadata": inspection.metadata,
+            "language": getattr(inspection, "language", None),
+            "phoneme_encoding": getattr(inspection, "phoneme_encoding", None),
+            "compatible": getattr(inspection, "compatible", None),
+            "reason": getattr(inspection, "reason", None),
+            "diagnostics": getattr(inspection, "diagnostics", ()),
+        }
 
     def bind_reference_voice(
         self,
@@ -2240,7 +2263,6 @@ class PyKokoroEngineAdapter:
             inspection = self.inspect_g2lex_file(str(raw_path))
             identities.append(
                 {
-                    "path": inspection.path,
                     "sha256": inspection.sha256,
                     "logical_sha256": inspection.logical_sha256,
                 }
@@ -2258,6 +2280,7 @@ class PyKokoroEngineAdapter:
             for key, value in options.items()
             if key
             not in {
+                "g2lex_files",
                 "voice_source",
                 "voice_enrollment",
                 "voice_catalog_path",
