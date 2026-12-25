@@ -109,7 +109,7 @@ def test_inspect_file_uses_engine_bridge_and_emits_stable_json(
     payload = json.loads(capsys.readouterr().out)
     assert payload["valid"] is True
     assert payload["metadata"] == adapter.inspection["metadata"]
-    assert adapter.inspected_path == str(source)
+    assert adapter.inspected_path == source.resolve().as_posix()
 
 
 def test_profile_create_pins_and_persists_ordered_pronunciation_sources(
@@ -171,7 +171,7 @@ def test_profile_create_pins_and_persists_ordered_pronunciation_sources(
     assert options["lexicon_data_policy"] == "installed-only"
     assert options["g2lex_files"] == [
         {
-            "path": str(source.resolve()),
+            "path": source.resolve().as_posix(),
             "sha256": "sha256:" + "a" * 64,
             "logical_sha256": "sha256:" + "b" * 64,
             "language": "en-us",
@@ -432,7 +432,7 @@ def test_kitten_profile_create_pins_local_g2lex_and_preserves_policy(
     options = captured["options"]
     assert options["heteronym_policy"] == "off"
     assert options["lexicon_data_policy"] == "installed-only"
-    assert options["g2lex_files"][0]["path"] == str(source.resolve())
+    assert options["g2lex_files"][0]["path"] == source.resolve().as_posix()
     assert options["g2lex_files"][0]["sha256"] == adapter.inspection["sha256"]
 
 
