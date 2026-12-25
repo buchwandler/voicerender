@@ -1,0 +1,3718 @@
+ .../data/ledgers/main/events/events.jsonl          |    1 +
+ .../main/releases/v0.2.16/entries/entry-0002.md    |   28 +
+ .../data/ledgers/main/releases/v0.2.16/release.md  |    4 +-
+ README.md                                          |    1 +
+ docs/changelog.md                                  |    4 +
+ docs/index.md                                      |    1 +
+ docs/pronunciation.md                              |  133 +++
+ pyproject.toml                                     |    3 +
+ tests/test_kittensynth_engine.py                   |   49 +
+ tests/test_kokoro_reference.py                     |   44 +
+ tests/test_lexicons_api.py                         |  769 +++++++++++++
+ tests/test_lexicons_cli.py                         |  115 +-
+ tests/test_preflight.py                            |  108 ++
+ tests/test_profile_roles.py                        |   47 +-
+ tests/test_pronunciation_integration.py            |  104 ++
+ tests/test_renderprofile.py                        |   53 +
+ voicerender/__init__.py                            |   28 +
+ voicerender/cli.py                                 |  283 ++---
+ voicerender/engines/kittensynth.py                 |   12 +-
+ voicerender/engines/kokoro.py                      |   27 +-
+ voicerender/lexicons.py                            |  142 ++-
+ voicerender/lexicons_api.py                        | 1169 ++++++++++++++++++++
+ voicerender/profile_roles.py                       |    8 +-
+ voicerender/renderprofile.py                       |   15 +-
+ 24 files changed, 2920 insertions(+), 228 deletions(-)
+
+diff --git a/.ledger/releaseledger/data/ledgers/main/events/events.jsonl b/.ledger/releaseledger/data/ledgers/main/events/events.jsonl
+index 92dc8d6..a47241e 100644
+--- a/.ledger/releaseledger/data/ledgers/main/events/events.jsonl
++++ b/.ledger/releaseledger/data/ledgers/main/events/events.jsonl
+@@ -121,3 +121,4 @@
+ {"data":{"row_count":1},"event":"audit.created","event_id":"event-0121","record_revisions":{"commit_audit_sheet":1},"release_version":"v0.2.16","schema_version":2}
+ {"data":{"updated_rows":1},"event":"audit.updated","event_id":"event-0122","record_revisions":{"commit_audit_sheet":2},"release_version":"v0.2.16","schema_version":2}
+ {"data":{"added_source_refs":["git:074e5114aeeeacd403b371fc219549a9e726145c"],"fields":["source_refs"],"removed_source_refs":[],"source_refs_mode":"merge"},"entry_id":"entry-0001","event":"entry.updated","event_id":"event-0123","record_revisions":{"entry:v0.2.16/entry-0001":2},"release_version":"v0.2.16","schema_version":2}
++{"data":{"kind":"added","status":"accepted"},"entry_id":"entry-0002","event":"entry.added","event_id":"event-0124","record_revisions":{"entry:v0.2.16/entry-0002":1,"release:v0.2.16":4},"release_version":"v0.2.16","schema_version":2}
+diff --git a/.ledger/releaseledger/data/ledgers/main/releases/v0.2.16/entries/entry-0002.md b/.ledger/releaseledger/data/ledgers/main/releases/v0.2.16/entries/entry-0002.md
+new file mode 100644
+index 0000000..36ce841
+--- /dev/null
++++ b/.ledger/releaseledger/data/ledgers/main/releases/v0.2.16/entries/entry-0002.md
+@@ -0,0 +1,28 @@
++---
++schema_version: 2
++object_type: release_entry
++versioning:
++  schema_version: 1
++  revision: 1
++entry_id: entry-0002
++release_version: v0.2.16
++kind: added
++summary: Added a public pronunciation-source API for Kokoro and Kitten
++status: accepted
++audience: null
++scopes: []
++source_refs:
++  - tl:task-0067
++paths:
++  - voicerender/lexicons_api.py
++  - docs/pronunciation.md
++issues: []
++prs: []
++sources: []
++contributors: []
++breaking: false
++internal: false
++order: 2
++---
++
++Introduces typed discovery, local G2Lex inspection and content pinning, canonical profile-option resolution, and engine-confirmed pronunciation-stack reporting. Local files are accepted only when the selected native inspection explicitly confirms validity.
+diff --git a/.ledger/releaseledger/data/ledgers/main/releases/v0.2.16/release.md b/.ledger/releaseledger/data/ledgers/main/releases/v0.2.16/release.md
+index 41753f6..aa66089 100644
+--- a/.ledger/releaseledger/data/ledgers/main/releases/v0.2.16/release.md
++++ b/.ledger/releaseledger/data/ledgers/main/releases/v0.2.16/release.md
+@@ -3,7 +3,7 @@ schema_version: 2
+ object_type: release
+ versioning:
+   schema_version: 1
+-  revision: 3
++  revision: 4
+ version: v0.2.16
+ status: planned
+ history_state: curated
+@@ -16,7 +16,7 @@ changelog_file: docs/changelog.md
+ boundary_ref: null
+ source_refs: []
+ source_count: null
+-entry_count: 1
++entry_count: 2
+ artifact_count: 0
+ git_base_ref: v0.2.15
+ git_base_sha: 5690af0abc2b7048882a1523ccea09656456effb
+diff --git a/README.md b/README.md
+index c48c6fb..3cef75f 100644
+--- a/README.md
++++ b/README.md
+@@ -383,6 +383,7 @@ voicerender profile create \
+ ```
+
+ VoiceRender pins each local file's content when creating or binding the profile. Local files take precedence over named lexicons, whose order is preserved; profile inspection and preflight show the effective stack and reject missing, changed, invalid, or incompatible sources before synthesis. The generic `--option 'lexicons=[...]'` form remains supported for existing profiles and scripts.
++See the [public pronunciation-source API guide](docs/pronunciation.md) for stable Python imports, offline behavior, validation stages, and examples for both engines.
+ The enrollment paths remain distinct: **Inno** is a reference-audio voice tuner, does not require a transcript, and may accept `fmax`. **AkinVox** is transcript-conditioned cloning: it requires the exact non-empty spoken transcript, is English-only, and currently requires synthesis speed `1.0`. `voicerender voice clone --engine kokoro --target en-akinvox-cloning-v1 --reference-wav speaker.wav --transcript "Exact words spoken." --language en-US -o clone.renderprofile.toml` binds the generic transcript into AkinVox's enrollment options. Conflicting transcript sources and transcripts for Inno are rejected.
+
+ ### ChatterboxSynth
+diff --git a/docs/changelog.md b/docs/changelog.md
+index 99dc0c5..c841f32 100644
+--- a/docs/changelog.md
++++ b/docs/changelog.md
+@@ -2,6 +2,10 @@
+
+ ## [v0.2.16] - Unreleased
+
++### Added
++
++- Added a public pronunciation-source API for Kokoro and Kitten
++
+ ### Fixed
+
+ - Fixed Kokoro rendering to honor VoiceRender's declared PCM full-scale clamp policy
+diff --git a/docs/index.md b/docs/index.md
+index 9767053..141a6f8 100644
+--- a/docs/index.md
++++ b/docs/index.md
+@@ -7,6 +7,7 @@ VoiceRender consumes shared RenderPlan and RenderProfile contracts. See `README.
+
+ renderprofile
+ changelog
++pronunciation
+ ```
+
+ ## Engine and voice control
+diff --git a/docs/pronunciation.md b/docs/pronunciation.md
+new file mode 100644
+index 0000000..90f969c
+--- /dev/null
++++ b/docs/pronunciation.md
+@@ -0,0 +1,133 @@
++# Public pronunciation-source API
++
++VoiceRender provides a typed, engine-neutral API for discovering named pronunciation sources, inspecting and pinning local G2Lex files, resolving profile options, and inspecting the engine-reported effective stack. Kokoro and Kitten retain ownership of phonemization and native asset resolution. VoiceRender does not add a G2P implementation.
++
++## Consumer version and imports
++
++The minimum VoiceRender version that provides this contract is **0.2.16**. Consumers can depend on `voicerender>=0.2.16` and install the optional native integration they use:
++
++```bash
++python -m pip install "voicerender[kokoro]"
++python -m pip install "voicerender[kitten]"
++```
++
++Import API functions and records from the `voicerender` package root:
++
++```python
++from voicerender import (
++    G2LexFileRef,
++    G2LexInspection,
++    LexiconCatalogEntry,
++    LexiconDiscoveryResult,
++    PronunciationStack,
++    PronunciationStackSource,
++    discover_lexicons,
++    inspect_g2lex_file,
++    inspect_lexicon,
++    inspect_pronunciation_stack,
++    pin_g2lex_files,
++    resolve_pronunciation_options,
++)
++```
++
++These record types are frozen and provide `to_dict()` projections with JSON-compatible values. Unknown metadata remains unknown rather than being presented as unsupported. Existing `LexiconCatalogEntry` consumers remain supported.
++
++## API stages
++
++1. `discover_lexicons()` lists named selectors and catalog diagnostics without opening a synthesis runtime. `inspect_lexicon()` resolves one selector and rejects unknown or ambiguous selections.
++2. `inspect_g2lex_file()` reads a local G2Lex manifest. `pin_g2lex_files()` validates ordered local sources and returns canonical references containing content hashes and known language/encoding metadata.
++3. `resolve_pronunciation_options()` canonicalizes the dedicated pronunciation arguments together with generic engine options. It preserves unrelated options, source order, and explicit clears. Omitted values leave generic options available; empty selections explicitly clear them.
++4. Profile creation and role updates use the same resolver. Preflight rechecks saved file pins and rejects changed or invalid files; preflight does not synthesize audio. Engine request measurement may still require the selected native integration and its installed assets.
++5. `inspect_pronunciation_stack()` reports the source order and precedence confirmed by the engine. A stack can be unresolved when the engine cannot confirm its effective sources; do not infer precedence from profile options alone.
++
++## Local G2Lex example
++
++Inspect and pin the local file before resolving options. This example uses Kitten; use the matching engine and target for another binding:
++
++```python
++from pathlib import Path
++
++from voicerender import (
++    inspect_g2lex_file,
++    inspect_pronunciation_stack,
++    pin_g2lex_files,
++    resolve_pronunciation_options,
++)
++
++engine = "kitten"
++target = "nano-0.8-int8"
++language = "en-US"
++source_path = Path("./custom-pronunciations.g2lex")
++
++inspection = inspect_g2lex_file(source_path, engine=engine)
++if not inspection.valid:
++    raise ValueError(inspection.reason or "Invalid G2Lex file")
++
++pinned = pin_g2lex_files(
++    source_path,
++    engine=engine,
++    language=language,
++    target=target,
++)
++options = resolve_pronunciation_options(
++    engine=engine,
++    language=language,
++    target=target,
++    options={},
++    g2lex_files=pinned,
++    lexicon_data_policy="installed-only",
++)
++stack = inspect_pronunciation_stack(
++    {"renderer": engine, "target_id": target, "options": options},
++    language=language,
++)
++print(stack.to_dict())
++```
++
++For Kitten, use `engine = "kitten"` and the target from the selected Kitten model, for example `"nano-0.8-int8"`. `pin_g2lex_files()` rejects known language or pronunciation-encoding incompatibilities. `compatible=None` in a file inspection means compatibility is unknown, not that the file is invalid.
++VoiceRender fails closed for local files: validity must be explicit at the API boundary. Kitten reports `valid` directly; the Kokoro adapter maps a successful PyKokoro inspection through its validated G2Lex reader to `valid=True`. Inspection failures and any explicit `valid=False` remain invalid, and other adapters that omit validity are treated as invalid. Consumers should not bypass this validation by manually constructing a reference.
++
++## Named sources and offline use
++
++Discovery accepts `engine`, `language`, `target`, `offline`, `refresh`, and `preference`. `offline=True` is forwarded to the native catalog provider. It does not initialize a synthesis model or provision named assets. Use local files when catalog metadata is not available offline.
++
++`lexicon_data_policy="installed-only"` requires selected named sources to already be available to the native engine. With `"auto"`, any provisioning of a selected named source remains native-engine behavior. VoiceRender does not download model assets during discovery, local-file inspection, pinning, or option resolution. Local G2Lex files are runtime inputs, not named assets to install.
++
++Example discovery calls for each engine:
++
++```python
++kokoro_catalog = discover_lexicons(
++    engine="kokoro", language="en-US", target="v1.0", offline=True
++)
++kitten_catalog = discover_lexicons(
++    engine="kitten", language="en-US", target="nano-0.8-int8", offline=True
++)
++
++for entry in kokoro_catalog.entries:
++    print(entry.selector, entry.installed, entry.model_support)
++```
++
++## CLI examples
++
++List and inspect named sources, then inspect a local file:
++
++```bash
++voicerender lexicons list --engine kokoro --lang en-US --target v1.0 --offline
++voicerender lexicons inspect lexhint --engine kokoro --lang en-US --target v1.0 --offline
++voicerender lexicons inspect-file ./custom-pronunciations.g2lex
++
++voicerender lexicons list --engine kitten --lang en-US --target nano-0.8-int8 --offline
++voicerender lexicons inspect public-en --engine kitten --lang en-US --target nano-0.8-int8 --offline
++```
++
++Create or bind a profile with an ordered named stack and a local source using `--lexicon` and `--g2lex`. The local files are content-pinned when the profile is created or updated. Profile inspection and preflight show the effective stack and reject changed pins before synthesis. Existing generic `options["lexicons"]` bindings remain supported.
++
++## Optional native integration tests
++
++The deterministic default test run skips native frontend integration. To run the marker-gated test with installed Kokoro and Kitten extras:
++
++```bash
++VOICERENDER_RUN_NATIVE_PRONUNCIATION=1 pytest -q -m native_pronunciation tests/test_pronunciation_integration.py
++```
++
++Each engine case skips when its optional package is unavailable. The test builds a small valid G2Lex asset and checks that native frontend phonemes or trace data reflect the selected local pronunciation; it does not compare generated audio.
+diff --git a/pyproject.toml b/pyproject.toml
+index 2e18b62..e9f8ff0 100644
+--- a/pyproject.toml
++++ b/pyproject.toml
+@@ -58,6 +58,9 @@ version_file = "voicerender/_version.py"
+
+ [tool.pytest.ini_options]
+ testpaths = ["tests"]
++markers = [
++    "native_pronunciation: optional native G2Lex frontend integration (run with VOICERENDER_RUN_NATIVE_PRONUNCIATION=1)",
++]
+
+
+ [tool.ruff]
+diff --git a/tests/test_kittensynth_engine.py b/tests/test_kittensynth_engine.py
+index 49ad9a2..822abe1 100644
+--- a/tests/test_kittensynth_engine.py
++++ b/tests/test_kittensynth_engine.py
+@@ -24,6 +24,7 @@ from voicerender.errors import (
+     SpeechRequestTooLongError,
+ )
+ from voicerender.renderplan_input import PreflightDisposition, classify_measurement
++from voicerender.voices_api import list_voices
+
+
+ class _FakeVoice:
+@@ -535,3 +536,51 @@ def test_canonical_identity_contains_versioned_pcm_range_policy(
+     identity = KittenSynthEngineAdapter().canonical_synthesis_identity(selection)
+
+     assert identity["pcm_range_policy"] == KITTEN_PCM_RANGE_POLICY
++
++
++def test_multilingual_discovery_projects_model_and_voice_languages(
++    monkeypatch: pytest.MonkeyPatch,
++) -> None:
++    model = _discovered_model(metadata={"language_codes": ["da", "en"]})
++    model.id = "kitten-tts-2-mini"
++    model.display_name = "Kitten TTS 2 Mini"
++    model.language = "multi"
++    model.voice_ids = ("da-freja", "en-danny")
++    model.voices = (
++        SimpleNamespace(
++            id="da-freja",
++            gender="unknown",
++            language="da",
++            locale="da",
++            language_label="Danish",
++            languages=("da",),
++        ),
++        SimpleNamespace(
++            id="en-danny",
++            gender="unknown",
++            language="en",
++            locale="en",
++            language_label="English",
++            languages=("en",),
++        ),
++    )
++
++    target = _target_from_model(model)
++    monkeypatch.setattr(
++        "voicerender.voices_api.discover_targets", lambda *args, **kwargs: (target,)
++    )
++    english_voices = list_voices(engine="kitten", target_id=target.id, language="en")
++
++    assert target.languages == ("da", "en")
++    assert tuple(detail.languages for detail in target.voice_details) == (
++        ("da",),
++        ("en",),
++    )
++    assert tuple(voice.voice for voice in english_voices) == ("en-danny",)
++    assert english_voices[0].languages == ("en",)
++
++
++def test_legacy_discovery_falls_back_to_model_locale_languages() -> None:
++    target = _target_from_model(_discovered_model())
++
++    assert target.languages == ("en-us",)
+diff --git a/tests/test_kokoro_reference.py b/tests/test_kokoro_reference.py
+index e050672..3e8204c 100644
+--- a/tests/test_kokoro_reference.py
++++ b/tests/test_kokoro_reference.py
+@@ -57,6 +57,40 @@ def test_pykokoro_minimum_version_is_01014() -> None:
+     assert not _version_supported("0.11.0")
+
+
++def test_pykokoro_validated_g2lex_inspection_adds_explicit_validity(
++    monkeypatch: pytest.MonkeyPatch,
++) -> None:
++    module = ModuleType("pykokoro")
++    module.inspect_g2lex_file = lambda _path: SimpleNamespace(
++        sha256="sha256:" + "a" * 64,
++        logical_sha256="sha256:" + "b" * 64,
++        metadata={"language": "en-US", "phoneme_encoding": "ipa"},
++    )
++    monkeypatch.setitem(sys.modules, "pykokoro", module)
++
++    inspection = PyKokoroEngineAdapter().inspect_g2lex_file("local.g2lex")
++
++    assert inspection["valid"] is True
++    assert inspection["sha256"] == "sha256:" + "a" * 64
++
++
++def test_pykokoro_explicit_invalid_g2lex_inspection_stays_invalid(
++    monkeypatch: pytest.MonkeyPatch,
++) -> None:
++    module = ModuleType("pykokoro")
++    module.inspect_g2lex_file = lambda _path: SimpleNamespace(
++        valid=False,
++        sha256="sha256:" + "a" * 64,
++        logical_sha256="sha256:" + "b" * 64,
++        metadata={"language": "en-US", "phoneme_encoding": "ipa"},
++    )
++    monkeypatch.setitem(sys.modules, "pykokoro", module)
++
++    inspection = PyKokoroEngineAdapter().inspect_g2lex_file("invalid.g2lex")
++
++    assert inspection["valid"] is False
++
++
+ def test_akinvox_voice_languages_are_projected_from_discovery() -> None:
+     english_voices = (
+         "AV_ariala",
+@@ -1687,9 +1721,19 @@ def test_local_g2lex_content_hash_changes_synthesis_identity(
+         options={"g2lex_files": [{"path": str(path)}]},
+     )
+     first = adapter.canonical_synthesis_identity(selection)
++    moved_path = tmp_path / "moved.g2lex"
++    moved_path.write_bytes(b"first")
++    moved_selection = EngineSelection(
++        engine="kokoro",
++        target_id="kokoro-test",
++        language="en-US",
++        options={"g2lex_files": [{"path": str(moved_path)}]},
++    )
++    moved_identity = adapter.canonical_synthesis_identity(moved_selection)
+     path.write_bytes(b"second")
+     second = adapter.canonical_synthesis_identity(selection)
+
++    assert first == moved_identity
+     assert first["local_pronunciation_sources"] != second["local_pronunciation_sources"]
+
+
+diff --git a/tests/test_lexicons_api.py b/tests/test_lexicons_api.py
+new file mode 100644
+index 0000000..1f6401d
+--- /dev/null
++++ b/tests/test_lexicons_api.py
+@@ -0,0 +1,769 @@
++from __future__ import annotations
++
++import json
++from dataclasses import FrozenInstanceError
++from pathlib import Path
++from types import SimpleNamespace
++from typing import Any
++
++import pytest
++
++from voicerender.errors import EngineSelectionError
++from voicerender.lexicons import (
++    G2LexFileRef,
++    G2LexInspection,
++    LexiconCatalogEntry,
++    LexiconDiscoveryResult,
++    PronunciationStack,
++    PronunciationStackSource,
++)
++from voicerender.lexicons_api import (
++    discover_lexicons,
++    inspect_g2lex_file,
++    inspect_lexicon,
++    inspect_pronunciation_stack,
++    pin_g2lex_files,
++    resolve_pronunciation_options,
++)
++
++
++def test_lexicon_discovery_projection_preserves_unknown_metadata() -> None:
++    entry = LexiconCatalogEntry(
++        selector="public-en",
++        engine="kitten",
++        language="en-US",
++        locale="en-US",
++        asset_id="asset-v1",
++        data_backend="huggingface",
++        default=False,
++        installed=None,
++        model_support="unknown",
++        display_name="Public English",
++        compatibility_reason="Not checked by this catalog.",
++    )
++    result = LexiconDiscoveryResult(
++        engine="kitten",
++        language="en-US",
++        target="mini-0.8",
++        entries=(entry,),
++        catalog_available=True,
++        provenance={"catalog": "community", "revision": 4},
++    )
++
++    payload = result.to_dict()
++    json.dumps(payload)
++
++    assert payload["entries"][0]["installed"] is None
++    assert payload["entries"][0]["model_support"] == "unknown"
++    assert (
++        payload["entries"][0]["compatibility_reason"] == "Not checked by this catalog."
++    )
++    assert payload["provenance"] == {"catalog": "community", "revision": 4}
++    with pytest.raises(FrozenInstanceError):
++        result.engine = "kokoro"  # type: ignore[misc]
++
++
++def test_g2lex_records_project_canonical_path_and_keep_invalid_files_invalid(
++    tmp_path: Path,
++) -> None:
++    path = tmp_path / "local.g2lex"
++    ref = G2LexFileRef(
++        path=path,
++        sha256="sha256:" + "a" * 64,
++        logical_sha256="sha256:" + "b" * 64,
++        language="en-us",
++        phoneme_encoding="ipa",
++    )
++    inspection = G2LexInspection(
++        engine="kokoro",
++        path=path,
++        valid=False,
++        compatible=False,
++        metadata={"format_version": 3, "language": "en-us"},
++        diagnostics=("Manifest checksum failed.",),
++    )
++
++    assert ref.to_dict() == {
++        "path": path.as_posix(),
++        "sha256": "sha256:" + "a" * 64,
++        "logical_sha256": "sha256:" + "b" * 64,
++        "language": "en-us",
++        "phoneme_encoding": "ipa",
++    }
++    payload = inspection.to_dict()
++    json.dumps(payload)
++    assert payload["valid"] is False
++    assert payload["compatible"] is False
++    assert payload["metadata"]["format_version"] == 3
++    assert payload["diagnostics"] == ["Manifest checksum failed."]
++
++
++def test_pronunciation_stack_projection_keeps_order_and_selected_effective_state() -> (
++    None
++):
++    stack = PronunciationStack(
++        engine="kokoro",
++        language="en-US",
++        target="v1.0",
++        sources=(
++            PronunciationStackSource(
++                kind="local_g2lex",
++                path="/data/editorial.g2lex",
++                selected=True,
++                effective=True,
++                status="valid",
++            ),
++            PronunciationStackSource(
++                kind="fallback",
++                selector="espeak",
++                selected=False,
++                effective=None,
++                status="available",
++            ),
++        ),
++        precedence=("local G2Lex", "eSpeak"),
++        fallback=("eSpeak",),
++        unresolved=False,
++    )
++
++    payload = stack.to_dict()
++    json.dumps(payload)
++
++    assert [item["kind"] for item in payload["sources"]] == [
++        "local_g2lex",
++        "fallback",
++    ]
++    assert payload["sources"][0]["selected"] is True
++    assert payload["sources"][0]["effective"] is True
++    assert payload["sources"][1]["selected"] is False
++    assert payload["sources"][1]["effective"] is None
++    assert payload["precedence"] == ["local G2Lex", "eSpeak"]
++
++
++class _DiscoveryAdapter:
++    id = "kokoro"
++
++    def __init__(self, *, supports_lexicons: bool = True) -> None:
++        self.supports_lexicons = supports_lexicons
++        self.discovery_args: dict[str, object] | None = None
++        self.catalog: Any = SimpleNamespace(
++            available=True,
++            source="upstream",
++            revision="r1",
++            diagnostics=("Catalog fallback used.",),
++        )
++        self.entries: tuple[LexiconCatalogEntry, ...] = ()
++        self.error: Exception | None = None
++
++    def capabilities(self) -> SimpleNamespace:
++        return SimpleNamespace(supports_lexicons=self.supports_lexicons)
++
++    def discover_lexicons(
++        self, **kwargs: object
++    ) -> tuple[tuple[LexiconCatalogEntry, ...], Any]:
++        self.discovery_args = kwargs
++        if self.error is not None:
++            raise self.error
++        return self.entries, self.catalog
++
++
++def test_discover_lexicons_forwards_catalog_arguments_and_projects_provenance(
++    monkeypatch: pytest.MonkeyPatch,
++) -> None:
++    adapter = _DiscoveryAdapter()
++    entry = LexiconCatalogEntry(
++        selector="public-en",
++        engine="kokoro",
++        language="en-US",
++        locale="en-US",
++        asset_id="asset-v1",
++        data_backend="github",
++        default=False,
++        installed=None,
++    )
++    adapter.entries = (entry,)
++    monkeypatch.setattr("voicerender.lexicons_api.get_adapter", lambda _engine: adapter)
++
++    result = discover_lexicons(
++        engine="pykokoro",
++        language="en-US",
++        target="v1.0",
++        offline=True,
++        refresh=True,
++        preference="github",
++    )
++
++    assert adapter.discovery_args == {
++        "language": "en-US",
++        "model": "v1.0",
++        "offline": True,
++        "refresh": True,
++        "preference": "github",
++    }
++    assert result.engine == "kokoro"
++    assert result.entries == (entry,)
++    assert result.catalog_available is True
++    assert result.diagnostics == ("Catalog fallback used.",)
++    assert result.provenance == {"source": "upstream", "revision": "r1"}
++
++
++def test_discover_lexicons_distinguishes_empty_catalog_from_failure(
++    monkeypatch: pytest.MonkeyPatch,
++) -> None:
++    adapter = _DiscoveryAdapter()
++    adapter.catalog = SimpleNamespace(available=False)
++    monkeypatch.setattr("voicerender.lexicons_api.get_adapter", lambda _engine: adapter)
++
++    result = discover_lexicons(engine="kokoro")
++
++    assert result.entries == ()
++    assert result.catalog_available is False
++    assert result.diagnostics == ()
++
++    failure = RuntimeError("private catalog failure details")
++    adapter.error = failure
++    with pytest.raises(EngineSelectionError) as error:
++        discover_lexicons(engine="kokoro")
++
++    assert error.value.code == "pronunciation.discovery_failed"
++    assert error.value.__cause__ is failure
++    assert "private catalog failure details" not in str(error.value)
++
++
++def test_discover_lexicons_rejects_unsupported_and_invalid_adapter_results(
++    monkeypatch: pytest.MonkeyPatch,
++) -> None:
++    unsupported = _DiscoveryAdapter(supports_lexicons=False)
++    monkeypatch.setattr(
++        "voicerender.lexicons_api.get_adapter", lambda _engine: unsupported
++    )
++    with pytest.raises(EngineSelectionError) as error:
++        discover_lexicons(engine="kokoro")
++    assert error.value.code == "pronunciation.unsupported_capability"
++
++    malformed = _DiscoveryAdapter()
++    malformed.entries = (object(),)  # type: ignore[assignment]
++    monkeypatch.setattr(
++        "voicerender.lexicons_api.get_adapter", lambda _engine: malformed
++    )
++    with pytest.raises(EngineSelectionError) as error:
++        discover_lexicons(engine="kokoro")
++    assert error.value.code == "pronunciation.discovery_failed"
++
++
++def test_inspect_lexicon_returns_unique_selector_and_forwards_discovery_options(
++    monkeypatch: pytest.MonkeyPatch,
++) -> None:
++    adapter = _DiscoveryAdapter()
++    entry = LexiconCatalogEntry(
++        selector="public-en",
++        engine="kokoro",
++        language="en-US",
++        locale="en-US",
++        asset_id="asset-v1",
++        data_backend="github",
++        default=False,
++        installed=True,
++    )
++    adapter.entries = (entry,)
++    monkeypatch.setattr("voicerender.lexicons_api.get_adapter", lambda _engine: adapter)
++
++    inspected = inspect_lexicon(
++        "public-en",
++        engine="kokoro",
++        language="en-US",
++        target="v1.0",
++        offline=True,
++        refresh=True,
++        preference="huggingface",
++    )
++
++    assert inspected is entry
++    assert adapter.discovery_args == {
++        "language": "en-US",
++        "model": "v1.0",
++        "offline": True,
++        "refresh": True,
++        "preference": "huggingface",
++    }
++
++
++def test_inspect_lexicon_rejects_unknown_blank_and_ambiguous_selectors(
++    monkeypatch: pytest.MonkeyPatch,
++) -> None:
++    adapter = _DiscoveryAdapter()
++    monkeypatch.setattr("voicerender.lexicons_api.get_adapter", lambda _engine: adapter)
++
++    with pytest.raises(EngineSelectionError) as error:
++        inspect_lexicon("missing", engine="kokoro")
++    assert error.value.code == "pronunciation.selector_unknown"
++    assert "available selectors: none" in str(error.value)
++
++    with pytest.raises(EngineSelectionError) as error:
++        inspect_lexicon(" ", engine="kokoro")
++    assert error.value.code == "pronunciation.selector_unknown"
++
++    first = LexiconCatalogEntry(
++        selector="public-en",
++        engine="kokoro",
++        language="en-US",
++        locale="en-US",
++        asset_id="asset-v1",
++        data_backend="github",
++        default=False,
++        installed=True,
++    )
++    adapter.entries = (first, first)
++    with pytest.raises(EngineSelectionError) as error:
++        inspect_lexicon("public-en", engine="kokoro")
++    assert error.value.code == "pronunciation.selector_ambiguous"
++
++
++def test_inspect_g2lex_file_projects_metadata_and_resolves_symlinks(
++    monkeypatch: pytest.MonkeyPatch,
++    tmp_path: Path,
++) -> None:
++    source = tmp_path / "source.g2lex"
++    source.write_bytes(b"valid manifest")
++    alias = tmp_path / "alias.g2lex"
++    alias.symlink_to(source)
++    inspected_paths: list[str] = []
++
++    def inspect(path: str) -> dict[str, object]:
++        inspected_paths.append(path)
++        return {
++            "valid": True,
++            "compatible": True,
++            "sha256": "sha256:" + "a" * 64,
++            "logical_sha256": "sha256:" + "b" * 64,
++            "metadata": {"language": "en-US", "phoneme_encoding": "ipa"},
++        }
++
++    adapter = SimpleNamespace(
++        capabilities=lambda: SimpleNamespace(supports_lexicons=True),
++        inspect_g2lex_file=inspect,
++    )
++    monkeypatch.setattr("voicerender.lexicons_api.get_adapter", lambda _engine: adapter)
++
++    result = inspect_g2lex_file(alias, engine="pykokoro")
++
++    assert result.valid is True
++    assert result.compatible is True
++    assert result.path == source.resolve()
++    assert result.language == "en-US"
++    assert result.phoneme_encoding == "ipa"
++    assert result.sha256 == "sha256:" + "a" * 64
++    assert inspected_paths == [source.resolve().as_posix()]
++
++
++def test_inspect_g2lex_file_never_marks_invalid_or_missing_files_valid(
++    monkeypatch: pytest.MonkeyPatch,
++    tmp_path: Path,
++) -> None:
++    source = tmp_path / "invalid.g2lex"
++    source.write_bytes(b"invalid manifest")
++    adapter = SimpleNamespace(
++        capabilities=lambda: SimpleNamespace(supports_lexicons=True),
++        inspect_g2lex_file=lambda _path: {
++            "valid": False,
++            "compatible": False,
++            "reason": "Manifest checksum failed.",
++        },
++    )
++    monkeypatch.setattr("voicerender.lexicons_api.get_adapter", lambda _engine: adapter)
++
++    invalid = inspect_g2lex_file(source, engine="kokoro")
++    missing = inspect_g2lex_file(tmp_path / "missing.g2lex", engine="kokoro")
++
++    assert invalid.valid is False
++    assert invalid.reason == "Manifest checksum failed."
++    assert invalid.diagnostics == ("Manifest checksum failed.",)
++    assert missing.valid is False
++    assert missing.reason == "G2Lex file does not exist."
++
++
++def test_inspect_g2lex_file_requires_explicit_validity(
++    monkeypatch: pytest.MonkeyPatch,
++    tmp_path: Path,
++) -> None:
++    source = tmp_path / "unknown-validity.g2lex"
++    source.write_bytes(b"manifest")
++    adapter = SimpleNamespace(
++        capabilities=lambda: SimpleNamespace(supports_lexicons=True),
++        inspect_g2lex_file=lambda _path: {"metadata": {"language": "en-US"}},
++    )
++    monkeypatch.setattr("voicerender.lexicons_api.get_adapter", lambda _engine: adapter)
++
++    inspection = inspect_g2lex_file(source, engine="kokoro")
++
++    assert inspection.valid is False
++
++
++def test_inspect_g2lex_file_reports_unsupported_capability(
++    monkeypatch: pytest.MonkeyPatch,
++) -> None:
++    adapter = SimpleNamespace(
++        capabilities=lambda: SimpleNamespace(supports_lexicons=False),
++    )
++    monkeypatch.setattr("voicerender.lexicons_api.get_adapter", lambda _engine: adapter)
++
++    with pytest.raises(EngineSelectionError) as error:
++        inspect_g2lex_file("local.g2lex", engine="piper")
++
++    assert error.value.code == "pronunciation.unsupported_capability"
++
++
++class _PinAdapter:
++    def __init__(self) -> None:
++        self.inspected_paths: list[str] = []
++        self.details: dict[str, object] = {
++            "valid": True,
++            "compatible": True,
++            "sha256": "sha256:" + "a" * 64,
++            "logical_sha256": "sha256:" + "b" * 64,
++            "metadata": {
++                "language": "en-US",
++                "phoneme_encoding": "ipa",
++                "models": ["v1.0"],
++            },
++        }
++
++    def capabilities(self) -> SimpleNamespace:
++        return SimpleNamespace(
++            supports_lexicons=True,
++            pronunciation_alphabets=frozenset({"ipa"}),
++        )
++
++    def inspect_g2lex_file(self, path: str) -> dict[str, object]:
++        self.inspected_paths.append(path)
++        return self.details
++
++
++def test_pin_g2lex_files_returns_ordered_verified_references(
++    monkeypatch: pytest.MonkeyPatch,
++    tmp_path: Path,
++) -> None:
++    first = tmp_path / "first.g2lex"
++    second = tmp_path / "second.g2lex"
++    first.write_bytes(b"first")
++    second.write_bytes(b"second")
++    adapter = _PinAdapter()
++    monkeypatch.setattr("voicerender.lexicons_api.get_adapter", lambda _engine: adapter)
++
++    refs = pin_g2lex_files(
++        [first, second],
++        engine="kokoro",
++        language="en_US",
++        target="v1.0",
++    )
++
++    assert [ref.path for ref in refs] == [first.resolve(), second.resolve()]
++    assert all(ref.sha256 == "sha256:" + "a" * 64 for ref in refs)
++    assert all(ref.logical_sha256 == "sha256:" + "b" * 64 for ref in refs)
++    assert all(ref.language == "en-us" for ref in refs)
++    assert all(ref.phoneme_encoding == "ipa" for ref in refs)
++    assert adapter.inspected_paths == [
++        first.resolve().as_posix(),
++        second.resolve().as_posix(),
++    ]
++
++
++def test_pin_g2lex_files_checks_existing_pins_and_duplicate_paths(
++    monkeypatch: pytest.MonkeyPatch,
++    tmp_path: Path,
++) -> None:
++    source = tmp_path / "local.g2lex"
++    source.write_bytes(b"valid")
++    adapter = _PinAdapter()
++    monkeypatch.setattr("voicerender.lexicons_api.get_adapter", lambda _engine: adapter)
++
++    ref = pin_g2lex_files(
++        {"path": source, "sha256": "sha256:" + "a" * 64},
++        engine="kokoro",
++        language="en-US",
++    )[0]
++    assert ref.path == source.resolve()
++
++    with pytest.raises(EngineSelectionError) as error:
++        pin_g2lex_files(
++            {"path": source, "sha256": "sha256:" + "c" * 64},
++            engine="kokoro",
++            language="en-US",
++        )
++    assert error.value.code == "pronunciation.changed_content"
++
++    with pytest.raises(EngineSelectionError) as error:
++        pin_g2lex_files([source, source], engine="kokoro", language="en-US")
++    assert error.value.code == "pronunciation.duplicate_source"
++
++
++def test_pin_g2lex_files_checks_language_encoding_and_model_compatibility(
++    monkeypatch: pytest.MonkeyPatch,
++    tmp_path: Path,
++) -> None:
++    source = tmp_path / "local.g2lex"
++    source.write_bytes(b"valid")
++    adapter = _PinAdapter()
++    monkeypatch.setattr("voicerender.lexicons_api.get_adapter", lambda _engine: adapter)
++
++    adapter.details["metadata"] = {
++        "language": "de-DE",
++        "phoneme_encoding": "ipa",
++    }
++    with pytest.raises(EngineSelectionError) as error:
++        pin_g2lex_files(source, engine="kokoro", language="en-US")
++    assert error.value.code == "pronunciation.incompatible_language"
++
++    adapter.details["metadata"] = {
++        "language": "en-US",
++        "phoneme_encoding": "arpabet",
++    }
++    with pytest.raises(EngineSelectionError) as error:
++        pin_g2lex_files(source, engine="kokoro", language="en-US")
++    assert error.value.code == "pronunciation.incompatible_encoding"
++
++    adapter.details["metadata"] = {
++        "language": "en-US",
++        "phoneme_encoding": "ipa",
++        "models": ["different-target"],
++    }
++    with pytest.raises(EngineSelectionError) as error:
++        pin_g2lex_files(source, engine="kokoro", language="en-US", target="v1.0")
++    assert error.value.code == "pronunciation.incompatible_model"
++
++
++def test_resolve_pronunciation_options_clears_explicitly_and_preserves_inputs(
++    monkeypatch: pytest.MonkeyPatch,
++) -> None:
++    adapter = _PinAdapter()
++    monkeypatch.setattr("voicerender.lexicons_api.get_adapter", lambda _engine: adapter)
++    options = {
++        "lexicons": None,
++        "g2lex_files": None,
++        "lexicon_data_policy": None,
++        "heteronym_policy": "off",
++        "custom": {"nested": [1, 2]},
++    }
++
++    resolved = resolve_pronunciation_options(
++        engine="kokoro",
++        language="en-US",
++        options=options,
++        lexicons=[],
++        g2lex_files=[],
++        lexicon_data_policy="installed-only",
++    )
++
++    assert options == {
++        "lexicons": None,
++        "g2lex_files": None,
++        "lexicon_data_policy": None,
++        "heteronym_policy": "off",
++        "custom": {"nested": [1, 2]},
++    }
++    assert resolved["lexicons"] == []
++    assert resolved["g2lex_files"] == []
++    assert resolved["lexicon_data_policy"] == "installed-only"
++    assert resolved["heteronym_policy"] == "off"
++    assert resolved["custom"] == {"nested": [1, 2]}
++
++
++def test_resolve_pronunciation_options_canonicalizes_generic_values(
++    monkeypatch: pytest.MonkeyPatch,
++    tmp_path: Path,
++) -> None:
++    source = tmp_path / "local.g2lex"
++    source.write_bytes(b"valid")
++    adapter = _PinAdapter()
++    monkeypatch.setattr("voicerender.lexicons_api.get_adapter", lambda _engine: adapter)
++    options = {
++        "lexicons": " public-en ",
++        "g2lex_files": [{"path": source}],
++        "lexicon_data_policy": "auto",
++        "heteronym_policy": "off",
++    }
++
++    resolved = resolve_pronunciation_options(
++        engine="kitten",
++        language="en-US",
++        target="v1.0",
++        options=options,
++    )
++
++    assert resolved["lexicons"] == ["public-en"]
++    assert resolved["g2lex_files"] == [
++        {
++            "path": source.resolve().as_posix(),
++            "sha256": "sha256:" + "a" * 64,
++            "logical_sha256": "sha256:" + "b" * 64,
++            "language": "en-us",
++            "phoneme_encoding": "ipa",
++        }
++    ]
++    assert resolved["lexicon_data_policy"] == "auto"
++    assert resolved["heteronym_policy"] == "off"
++    assert options["lexicons"] == " public-en "
++
++
++def test_resolve_pronunciation_options_rejects_conflicts_duplicates_and_bad_policy(
++    monkeypatch: pytest.MonkeyPatch,
++    tmp_path: Path,
++) -> None:
++    source = tmp_path / "local.g2lex"
++    source.write_bytes(b"valid")
++    adapter = _PinAdapter()
++    monkeypatch.setattr("voicerender.lexicons_api.get_adapter", lambda _engine: adapter)
++
++    with pytest.raises(EngineSelectionError) as error:
++        resolve_pronunciation_options(
++            engine="kokoro",
++            language="en-US",
++            options={"lexicons": []},
++            lexicons=["public-en"],
++        )
++    assert error.value.code == "pronunciation.conflicting_options"
++
++    with pytest.raises(EngineSelectionError) as error:
++        resolve_pronunciation_options(
++            engine="kokoro",
++            language="en-US",
++            options={"g2lex_files": []},
++            g2lex_files=[source],
++        )
++    assert error.value.code == "pronunciation.conflicting_options"
++
++    with pytest.raises(EngineSelectionError) as error:
++        resolve_pronunciation_options(
++            engine="kokoro",
++            language="en-US",
++            lexicons=["public-en", "PUBLIC-EN"],
++        )
++    assert error.value.code == "pronunciation.duplicate_source"
++
++    with pytest.raises(EngineSelectionError) as error:
++        resolve_pronunciation_options(
++            engine="kokoro",
++            language="en-US",
++            lexicon_data_policy="sometimes",
++        )
++    assert error.value.code == "pronunciation.invalid_policy"
++
++
++def test_resolve_pronunciation_options_omission_and_unsupported_clear(
++    monkeypatch: pytest.MonkeyPatch,
++) -> None:
++    unsupported = _PinAdapter()
++    unsupported.capabilities = lambda: SimpleNamespace(supports_lexicons=False)  # type: ignore[method-assign]
++    monkeypatch.setattr(
++        "voicerender.lexicons_api.get_adapter", lambda _engine: unsupported
++    )
++
++    assert resolve_pronunciation_options(
++        engine="piper",
++        language="en-US",
++        options={"lexicons": None, "g2lex_files": None, "unrelated": True},
++    ) == {"unrelated": True}
++
++    with pytest.raises(EngineSelectionError) as error:
++        resolve_pronunciation_options(
++            engine="piper",
++            language="en-US",
++            lexicons=[],
++        )
++    assert error.value.code == "pronunciation.unsupported_capability"
++
++
++@pytest.mark.parametrize(
++    ("engine", "precedence"),
++    [
++        (
++            "kokoro",
++            ["local G2Lex file 1", "public-en", "contextual heteronym rules", "espeak"],
++        ),
++        (
++            "kitten",
++            [
++                "request-local IPA spans",
++                "local G2Lex file 1",
++                "public-en",
++                "contextual heteronym rules",
++                "eSpeak fallback",
++            ],
++        ),
++    ],
++)
++def test_inspect_pronunciation_stack_preserves_engine_order_and_fallback(
++    monkeypatch: pytest.MonkeyPatch,
++    engine: str,
++    precedence: list[str],
++) -> None:
++    report = {
++        "engine": engine,
++        "target_id": "target-v1",
++        "precedence": precedence,
++        "local_g2lex": [
++            {
++                "path": "/data/local.g2lex",
++                "sha256": "sha256:" + "a" * 64,
++                "logical_sha256": "sha256:" + "b" * 64,
++                "status": "valid",
++            }
++        ],
++        "named_lexicons": [
++            {
++                "selector": "public-en",
++                "available": True,
++                "installed": True,
++                "model_support": "supported",
++                "asset_id": "asset-public-en",
++            }
++        ],
++        "lexicon_catalog_available": True,
++        "g2p_fallback": "espeak",
++    }
++    adapter = SimpleNamespace(pronunciation_stack=lambda **_kwargs: report)
++    monkeypatch.setattr("voicerender.lexicons_api.get_adapter", lambda _engine: adapter)
++
++    stack = inspect_pronunciation_stack(
++        {"renderer": engine, "target_id": "target-v1", "options": {}},
++        language="en-US",
++    )
++
++    assert stack.precedence == tuple(precedence)
++    assert stack.fallback == ("espeak",)
++    assert stack.unresolved is False
++    assert [source.kind for source in stack.sources] == [
++        "request_local",
++        "local_g2lex",
++        "named_lexicon",
++        "contextual_rules",
++        "fallback",
++    ][-len(precedence) :]
++    local = next(source for source in stack.sources if source.kind == "local_g2lex")
++    named = next(source for source in stack.sources if source.kind == "named_lexicon")
++    assert local.selected is True and local.effective is True
++    assert named.selector == "public-en" and named.effective is True
++
++
++def test_inspect_pronunciation_stack_preserves_unknown_and_unresolved_states(
++    monkeypatch: pytest.MonkeyPatch,
++) -> None:
++    report = {
++        "precedence": ["public-en", "eSpeak fallback"],
++        "named_lexicons": [{"selector": "public-en", "available": False}],
++        "lexicon_catalog_available": False,
++        "lexicon_catalog_error": "catalog unavailable offline",
++        "g2p_fallback": "espeak",
++    }
++    adapter = SimpleNamespace(pronunciation_stack=lambda **_kwargs: report)
++    monkeypatch.setattr("voicerender.lexicons_api.get_adapter", lambda _engine: adapter)
++
++    stack = inspect_pronunciation_stack(
++        {"renderer": "kitten", "target_id": "target-v1", "options": {}},
++        language="en-US",
++    )
++
++    assert stack.sources[0].status == "unknown"
++    assert stack.sources[0].effective is None
++    assert stack.unresolved is True
++    assert stack.diagnostics == ("catalog unavailable offline",)
+diff --git a/tests/test_lexicons_cli.py b/tests/test_lexicons_cli.py
+index b77c5d1..f172830 100644
+--- a/tests/test_lexicons_cli.py
++++ b/tests/test_lexicons_cli.py
+@@ -36,6 +36,7 @@ class _Adapter:
+         self.discovery_args = None
+         self.inspected_path = None
+         self.inspection = {
++            "valid": True,
+             "path": "/unused.g2lex",
+             "sha256": "sha256:" + "a" * 64,
+             "logical_sha256": "sha256:" + "b" * 64,
+@@ -62,7 +63,7 @@ def test_lexicon_list_and_inspect_json_preserve_catalog_fields(
+     monkeypatch, capsys
+ ) -> None:
+     adapter = _Adapter()
+-    monkeypatch.setattr(cli, "get_adapter", lambda engine: adapter)
++    monkeypatch.setattr("voicerender.lexicons_api.get_adapter", lambda _engine: adapter)
+
+     assert (
+         cli.main(
+@@ -100,7 +101,7 @@ def test_inspect_file_uses_engine_bridge_and_emits_stable_json(
+     monkeypatch, capsys, tmp_path
+ ):
+     adapter = _Adapter()
+-    monkeypatch.setattr(cli, "get_adapter", lambda engine: adapter)
++    monkeypatch.setattr("voicerender.lexicons_api.get_adapter", lambda _engine: adapter)
+     source = tmp_path / "local.g2lex"
+     source.write_bytes(b"fixture")
+
+@@ -115,7 +116,7 @@ def test_profile_create_pins_and_persists_ordered_pronunciation_sources(
+     monkeypatch, capsys, tmp_path
+ ):
+     adapter = _Adapter()
+-    monkeypatch.setattr(cli, "get_adapter", lambda engine: adapter)
++    monkeypatch.setattr("voicerender.lexicons_api.get_adapter", lambda engine: adapter)
+     source = tmp_path / "custom.g2lex"
+     source.write_bytes(b"fixture")
+     output = tmp_path / "profile"
+@@ -211,13 +212,18 @@ def test_profile_pronunciation_flags_reject_duplicates_and_generic_conflicts(
+     for extra in (
+         ["--lexicon", "gold", "--lexicon", "gold"],
+         ["--lexicon", "gold", "--option", 'lexicons=["lexhint"]'],
+-        ["--lexicon-data-policy", "auto", "--option", 'lexicon_data_policy="auto"'],
++        [
++            "--lexicon-data-policy",
++            "auto",
++            "--option",
++            'lexicon_data_policy="installed-only"',
++        ],
+     ):
+         assert cli.main([*base, *extra]) == 1
+         assert json.loads(capsys.readouterr().out)["status"] == "error"
+
+     adapter = _Adapter()
+-    monkeypatch.setattr(cli, "get_adapter", lambda engine: adapter)
++    monkeypatch.setattr("voicerender.lexicons_api.get_adapter", lambda engine: adapter)
+     source = tmp_path / "duplicate.g2lex"
+     source.write_bytes(b"fixture")
+     assert cli.main([*base, "--g2lex", str(source), "--g2lex", str(source)]) == 1
+@@ -266,6 +272,81 @@ def test_generic_lexicons_option_remains_backward_compatible(
+     assert captured["options"]["lexicons"] == ["gold"]
+
+
++def test_cli_and_direct_profile_creation_have_identical_pronunciation_identity(
++    monkeypatch, capsys, tmp_path
++):
++    from voicerender.engines.base import RenderProfileFragment
++    from voicerender.engines.selection import EngineRequest
++    from voicerender.renderprofile import create_render_profile
++
++    adapter = SimpleNamespace(
++        capabilities=lambda: SimpleNamespace(supports_lexicons=True)
++    )
++    monkeypatch.setattr("voicerender.lexicons_api.get_adapter", lambda _engine: adapter)
++
++    def resolve_fragment(
++        request: EngineRequest,
++    ) -> tuple[None, RenderProfileFragment]:
++        return None, RenderProfileFragment(
++            binding={
++                "renderer": request.engine,
++                "target_id": request.target_id,
++                "voice": request.voice,
++                "options": dict(request.options),
++            },
++            token_fields=(),
++            frontend="kokoro",
++            pronunciation="native",
++        )
++
++    monkeypatch.setattr("voicerender.renderprofile._resolve_fragment", resolve_fragment)
++    options = {"g2p_fallback": "espeak", "short_sentence": "off"}
++    direct = create_render_profile(
++        engine="kokoro",
++        target_id="v1.0",
++        language="en-US",
++        voice="af_heart",
++        options=options,
++        lexicons=["public-en"],
++        lexicon_data_policy="installed-only",
++    )
++    output = tmp_path / "parity.renderprofile.toml"
++
++    assert (
++        cli.main(
++            [
++                "profile",
++                "create",
++                "--engine",
++                "kokoro",
++                "--target",
++                "v1.0",
++                "--language",
++                "en-US",
++                "--voice",
++                "af_heart",
++                "--lexicon",
++                "public-en",
++                "--lexicon-data-policy",
++                "installed-only",
++                "--short-sentence",
++                "off",
++                "--option",
++                'g2p_fallback="espeak"',
++                "--output",
++                str(output),
++                "--json",
++            ]
++        )
++        == 0
++    )
++    payload = json.loads(capsys.readouterr().out)
++    loaded = load_render_profile(output)
++
++    assert loaded.profile_id == direct.profile_id == payload["profile_id"]
++    assert loaded.roles["narrator"].binding == direct.roles["narrator"].binding
++
++
+ def test_bind_and_role_set_parsers_expose_dedicated_flags(tmp_path: Path) -> None:
+     source = str(tmp_path / "profile.renderprofile.toml")
+     for command in ("bind", "role"):
+@@ -302,7 +383,7 @@ def test_kitten_profile_create_pins_local_g2lex_and_preserves_policy(
+     monkeypatch, capsys, tmp_path
+ ):
+     adapter = _Adapter()
+-    monkeypatch.setattr(cli, "get_adapter", lambda engine: adapter)
++    monkeypatch.setattr("voicerender.lexicons_api.get_adapter", lambda engine: adapter)
+     source = tmp_path / "kitten.g2lex"
+     source.write_bytes(b"kitten pronunciation fixture")
+     captured = {}
+@@ -369,7 +450,9 @@ def test_kitten_profile_inspection_includes_effective_pronunciation_stack(
+                 "local_g2lex": [{"path": "local.g2lex", "status": "valid"}],
+             }
+
+-    monkeypatch.setattr(cli, "get_adapter", lambda engine: KittenAdapter())
++    monkeypatch.setattr(
++        "voicerender.lexicons_api.get_adapter", lambda engine: KittenAdapter()
++    )
+     role = RoleProfile(
+         language="en-US",
+         binding={
+@@ -397,7 +480,7 @@ def test_inspect_file_preserves_adapter_invalidity(monkeypatch, capsys, tmp_path
+     adapter.inspection["valid"] = False
+     adapter.inspection["compatible"] = False
+     adapter.inspection["reason"] = "invalid G2Lex"
+-    monkeypatch.setattr(cli, "get_adapter", lambda engine: adapter)
++    monkeypatch.setattr("voicerender.lexicons_api.get_adapter", lambda _engine: adapter)
+     source = tmp_path / "invalid.g2lex"
+     source.write_bytes(b"invalid")
+
+@@ -414,7 +497,7 @@ def test_profile_create_rejects_invalid_local_g2lex_before_pinning(
+     adapter = _Adapter()
+     adapter.inspection["valid"] = False
+     adapter.inspection["reason"] = "invalid G2Lex"
+-    monkeypatch.setattr(cli, "get_adapter", lambda engine: adapter)
++    monkeypatch.setattr("voicerender.lexicons_api.get_adapter", lambda engine: adapter)
+     monkeypatch.setattr(
+         cli,
+         "create_render_profile",
+@@ -448,3 +531,17 @@ def test_profile_create_rejects_invalid_local_g2lex_before_pinning(
+     payload = json.loads(capsys.readouterr().out)
+     assert payload["status"] == "error"
+     assert "invalid G2Lex" in payload["error"]
++
++
++def test_lexicon_list_preserves_typed_unsupported_diagnostics(
++    monkeypatch, capsys
++) -> None:
++    adapter = SimpleNamespace(
++        capabilities=lambda: SimpleNamespace(supports_lexicons=False)
++    )
++    monkeypatch.setattr("voicerender.lexicons_api.get_adapter", lambda _engine: adapter)
++
++    assert cli.main(["lexicons", "list", "--engine", "piper", "--json"]) == 1
++    payload = json.loads(capsys.readouterr().out)
++    assert payload["status"] == "error"
++    assert payload["error_code"] == "pronunciation.unsupported_capability"
+diff --git a/tests/test_preflight.py b/tests/test_preflight.py
+index cfbf912..3ff204e 100644
+--- a/tests/test_preflight.py
++++ b/tests/test_preflight.py
+@@ -1,5 +1,6 @@
+ from __future__ import annotations
+
++import hashlib
+ import json
+ import sys
+ from collections.abc import Iterator
+@@ -36,12 +37,14 @@ from voicerender.engines.base import (
+ )
+ from voicerender.engines.catalog import SynthesisTarget, TargetVoice
+ from voicerender.engines.kittensynth import KittenSynthEngineAdapter
++from voicerender.engines.kokoro import PyKokoroEngineAdapter
+ from voicerender.engines.phononsynth import PhononSynthEngineAdapter
+ from voicerender.engines.pipersynth import PiperSynthEngineAdapter
+ from voicerender.engines.registry import _ADAPTERS, get_adapter
+ from voicerender.engines.selection import EngineRequest
+ from voicerender.errors import EngineUnavailableError, SpeechRequestTooLongError
+ from voicerender.events import RenderEvent, RenderEventKind
++from voicerender.lexicons import G2LexInspection
+ from voicerender.preflight import (
+     preflight_exit_code,
+     preflight_render_plan,
+@@ -1796,3 +1799,108 @@ def test_kokoro_preflight_rejects_missing_character_semantics_before_synthesis(
+     assert adapter.open_count == 0
+     assert adapter.measured_texts == []
+     assert adapter.synthesized_texts == []
++
++
++def test_preflight_rechecks_pinned_g2lex_content_without_repinning(
++    monkeypatch: pytest.MonkeyPatch,
++    tmp_path: Path,
++) -> None:
++    from voicerender import models
++
++    source = tmp_path / "pinned.g2lex"
++    source.write_bytes(b"first content")
++    pinned_sha = "sha256:" + hashlib.sha256(source.read_bytes()).hexdigest()
++    model = SimpleNamespace(
++        id=_TARGET_ID,
++        source="github",
++        languages=("en", "fr"),
++        voices=("voice-a",),
++        default_voice="voice-a",
++        voice_details=(),
++        qualities=("fp32",),
++        sample_rate=24000,
++        max_tokens=512,
++        distribution_id="preflight-test-r1",
++        metadata={},
++    )
++    monkeypatch.setattr(models, "get_model_info", lambda *args, **kwargs: (model, ()))
++
++    adapter = PyKokoroEngineAdapter()
++    probe = EngineApiProbe(
++        engine="kokoro",
++        package="pykokoro",
++        compatible=True,
++        status="ready",
++        expected_api_version=1,
++        api_version=1,
++        contract_source="explicit",
++    )
++    monkeypatch.setattr(adapter, "probe_api", lambda: probe)
++    monkeypatch.setattr(
++        adapter,
++        "capabilities",
++        lambda: EngineCapabilities(
++            id="kokoro",
++            supports_request_measurement=False,
++            supports_linguistic_tokens=True,
++        ),
++    )
++    monkeypatch.setattr(
++        adapter,
++        "resolve",
++        lambda request: (
++            EngineSelection(
++                engine="kokoro",
++                target_id=request.target_id or _TARGET_ID,
++                language=request.language or "en-US",
++                voice=request.voice,
++                options=request.options,
++            ),
++            (),
++        ),
++    )
++    monkeypatch.setattr(adapter, "target_metadata", lambda _selection: {})
++
++    def inspect(path: str) -> G2LexInspection:
++        resolved = Path(path).resolve()
++        return G2LexInspection(
++            engine="kokoro",
++            path=resolved,
++            valid=True,
++            compatible=True,
++            sha256="sha256:" + hashlib.sha256(resolved.read_bytes()).hexdigest(),
++            language="en-US",
++            phoneme_encoding="ipa",
++            metadata={"language": "en-US", "phoneme_encoding": "ipa"},
++        )
++
++    monkeypatch.setattr(adapter, "inspect_g2lex_file", inspect)
++    monkeypatch.setitem(_ADAPTERS, "kokoro", adapter)
++    binding = {
++        "renderer": "kokoro",
++        "target_id": _TARGET_ID,
++        "voice": "voice-a",
++        "options": {"g2lex_files": [{"path": source.as_posix(), "sha256": pinned_sha}]},
++    }
++    plan = _plan(("Pinned source", True, "sentence"), binding=binding)
++    item = replace(
++        plan.flow[0],
++        segment_id=None,
++        tokens=TokenBundle(
++            span=((0, len("Pinned source")),),
++            pos=("NOUN",),
++            tag=("NN",),
++            lemma=((0, "Pinned source"),),
++            morph=((0, "Number=Sing"),),
++        ),
++    )
++    plan = replace(plan, flow=(item,), plan_id=None).with_identity()
++
++    unchanged = preflight_render_plan(plan, tmp_path / "unchanged-pin.toml")
++    assert unchanged.status == "ok", unchanged.checks
++
++    source.write_bytes(b"changed content")
++    changed = preflight_render_plan(plan, tmp_path / "changed-pin.toml")
++    assert changed.status == "reject"
++    assert changed.checks[0].status == "error"
++    assert "pykokoro.g2lex_sha256_mismatch" in changed.checks[0].detail
+diff --git a/tests/test_profile_roles.py b/tests/test_profile_roles.py
+index 66f58cd..a24527c 100644
+--- a/tests/test_profile_roles.py
++++ b/tests/test_profile_roles.py
+@@ -30,7 +30,12 @@ from voicerender.profile_roles import (
+     set_default_profile_role,
+     set_profile_role,
+ )
+-from voicerender.renderprofile import create_render_profile, validate_render_profile
++from voicerender.renderprofile import (
++    create_render_profile,
++    load_render_profile,
++    save_render_profile,
++    validate_render_profile,
++)
+ from voicerender.voice_sources import (
+     local_reference_source,
+     managed_reference_context,
+@@ -433,3 +438,43 @@ def test_profile_transcript_requires_reference_source(
+             voice="voice-a",
+             transcript="Not a reference transcript.",
+         )
++
++
++def test_set_role_canonicalizes_pronunciation_and_preserves_profile_state(
++    monkeypatch: pytest.MonkeyPatch,
++    tmp_path: Path,
++) -> None:
++    profile = _profile(monkeypatch)
++    original_narrator = profile.roles["narrator"]
++    api_adapter = SimpleNamespace(
++        capabilities=lambda: EngineCapabilities(id="role-test", supports_lexicons=True)
++    )
++    monkeypatch.setattr(
++        "voicerender.lexicons_api.get_adapter", lambda _engine: api_adapter
++    )
++
++    updated = set_profile_role(
++        profile,
++        "guest",
++        engine="role-test",
++        target_id="target-v1",
++        language="en-GB",
++        voice="voice-b",
++        options={"style": "warm"},
++        lexicons=[" public-en "],
++    )
++
++    guest_options = updated.roles["guest"].binding["options"]
++    assert guest_options == {"style": "warm", "lexicons": ["public-en"]}
++    assert updated.roles["narrator"] is original_narrator
++    assert updated.planning == profile.planning
++    assert updated.pauses == profile.pauses
++    assert updated.default_role == profile.default_role
++    assert updated.profile_id == updated.computed_id()
++    assert updated.profile_id != profile.profile_id
++
++    path = tmp_path / "role-pronunciation.renderprofile.toml"
++    save_render_profile(updated, path)
++    loaded = load_render_profile(path)
++    assert loaded.profile_id == updated.profile_id
++    assert loaded.roles["guest"].binding["options"] == guest_options
+diff --git a/tests/test_pronunciation_integration.py b/tests/test_pronunciation_integration.py
+new file mode 100644
+index 0000000..b5985d9
+--- /dev/null
++++ b/tests/test_pronunciation_integration.py
+@@ -0,0 +1,104 @@
++from __future__ import annotations
++
++import os
++from pathlib import Path
++
++import pytest
++
++from voicerender import inspect_g2lex_file, pin_g2lex_files
++
++
++@pytest.mark.native_pronunciation
++@pytest.mark.parametrize("engine", ["kokoro", "kitten"])
++def test_native_frontend_applies_local_g2lex(engine: str, tmp_path: Path) -> None:
++    if os.environ.get("VOICERENDER_RUN_NATIVE_PRONUNCIATION") != "1":
++        pytest.skip(
++            "set VOICERENDER_RUN_NATIVE_PRONUNCIATION=1 to run native integration"
++        )
++
++    g2lex = pytest.importorskip("g2lex")
++    source = tmp_path / "pronunciation.tsv"
++    asset = tmp_path / "pronunciation.g2lex"
++    source.write_text("flibbertigibbet\tmɑːkɪt\n", encoding="utf-8")
++    g2lex.pack_file(
++        source,
++        asset,
++        input_format="tsv",
++        source_id="voicerender-native-test",
++        metadata={"language": "en-US", "phoneme_encoding": "ipa"},
++    )
++
++    target = "v1.0" if engine == "kokoro" else "nano-0.8-int8"
++    if engine == "kokoro":
++        pykokoro = pytest.importorskip("pykokoro")
++        kokorog2p = pytest.importorskip("kokorog2p")
++        from pykokoro.prepared_g2p import PreparedG2PAdapter
++
++        inspection = inspect_g2lex_file(asset, engine=engine)
++        assert inspection.valid, inspection.to_dict()
++        pinned = pin_g2lex_files(asset, engine=engine, language="en-US", target=target)[
++            0
++        ]
++
++        def phonemize(use_local: bool) -> str:
++            g2lex_files = (
++                ()
++                if not use_local
++                else (
++                    pykokoro.G2LexFileRef(
++                        pinned.path,
++                        sha256=pinned.sha256,
++                        logical_sha256=pinned.logical_sha256,
++                    ),
++                )
++            )
++            config = pykokoro.SynthesisConfig(
++                tokenizer_config=pykokoro.TokenizerConfig(
++                    lexicons=(),
++                    use_spacy=False,
++                    g2lex_files=g2lex_files,
++                )
++            )
++            result = PreparedG2PAdapter(g2p_module=kokorog2p).phonemize_context(
++                "flibbertigibbet", "en-us", config
++            )
++            return result.phonemes
++
++        baseline = phonemize(False)
++        local = phonemize(True)
++        assert local != baseline
++        assert local == "mɑkɪt"
++        return
++
++    kittensynth = pytest.importorskip("kittensynth")
++    inspection = inspect_g2lex_file(asset, engine=engine)
++    assert inspection.valid, inspection.to_dict()
++    pinned = pin_g2lex_files(asset, engine=engine, language="en-US", target=target)[0]
++
++    def phonemize(use_local: bool):
++        g2lex_files = (
++            ()
++            if not use_local
++            else (
++                kittensynth.G2LexFileRef(
++                    pinned.path,
++                    sha256=pinned.sha256,
++                    logical_sha256=pinned.logical_sha256,
++                ),
++            )
++        )
++        config = kittensynth.KittenG2PConfig(
++            language="en-us",
++            lexicons=(),
++            g2lex_files=g2lex_files,
++            lexicon_data_policy="installed-only",
++            heteronym_policy="off",
++        )
++        with kittensynth.KittenG2P(config) as frontend:
++            return frontend.phonemize_prepared("flibbertigibbet")
++
++    baseline = phonemize(False)
++    local = phonemize(True)
++    assert local.phonemes != baseline.phonemes
++    assert local.phonemes == "mɑːkɪt"
++    assert any(trace.source == "local-g2lex" for trace in local.pronunciation_trace)
+diff --git a/tests/test_renderprofile.py b/tests/test_renderprofile.py
+index 6563754..a25d09c 100644
+--- a/tests/test_renderprofile.py
++++ b/tests/test_renderprofile.py
+@@ -3,6 +3,7 @@ from __future__ import annotations
+ from contextlib import contextmanager
+ from dataclasses import replace
+ from pathlib import Path
++from types import SimpleNamespace
+ from typing import Any
+
+ import pytest
+@@ -454,3 +455,55 @@ def test_kittensynth_authoritative_capacity_survives_profile_refresh(
+         role.binding["renderer_metadata"]["capacity_policy_revision"]
+         == "kitten.capacity.v2"
+     )
++
++
++def test_create_render_profile_uses_canonical_pronunciation_options(
++    monkeypatch: pytest.MonkeyPatch,
++    tmp_path: Path,
++) -> None:
++    adapter = SimpleNamespace(
++        capabilities=lambda: EngineCapabilities(id="kokoro", supports_lexicons=True)
++    )
++    monkeypatch.setattr("voicerender.lexicons_api.get_adapter", lambda _engine: adapter)
++
++    def resolve_fragment(request: EngineRequest):
++        selection = EngineSelection(
++            engine=request.engine,
++            target_id=request.target_id or "v1.0",
++            language=request.language or "en-US",
++            voice=request.voice,
++            options=request.options,
++        )
++        fragment = RenderProfileFragment(
++            binding={
++                "renderer": request.engine,
++                "target_id": request.target_id,
++                "voice": request.voice,
++                "options": dict(request.options),
++            },
++            token_fields=(),
++            frontend="kokoro",
++            pronunciation="native",
++        )
++        return selection, fragment
++
++    monkeypatch.setattr("voicerender.renderprofile._resolve_fragment", resolve_fragment)
++    options = {"lexicons": " public-en ", "short_sentence": "off"}
++
++    profile = create_render_profile(
++        engine="kokoro",
++        target_id="v1.0",
++        language="en-US",
++        voice="af_heart",
++        options=options,
++    )
++    binding_options = profile.roles["narrator"].binding["options"]
++
++    assert binding_options["lexicons"] == ["public-en"]
++    assert binding_options["short_sentence"] == "off"
++    assert options == {"lexicons": " public-en ", "short_sentence": "off"}
++    path = tmp_path / "canonical.renderprofile.toml"
++    save_render_profile(profile, path)
++    loaded = load_render_profile(path)
++    assert loaded.profile_id == profile.profile_id
++    assert loaded.roles["narrator"].binding["options"] == binding_options
+diff --git a/voicerender/__init__.py b/voicerender/__init__.py
+index c1148e7..3c6ac02 100644
+--- a/voicerender/__init__.py
++++ b/voicerender/__init__.py
+@@ -110,6 +110,22 @@ from .events import (
+     RenderEventKind,
+     RenderScope,
+ )
++from .lexicons import (
++    G2LexFileRef,
++    G2LexInspection,
++    LexiconCatalogEntry,
++    LexiconDiscoveryResult,
++    PronunciationStack,
++    PronunciationStackSource,
++)
++from .lexicons_api import (
++    discover_lexicons,
++    inspect_g2lex_file,
++    inspect_lexicon,
++    inspect_pronunciation_stack,
++    pin_g2lex_files,
++    resolve_pronunciation_options,
++)
+ from .models import (
+     RenderResult,
+     SpeechSegment,
+@@ -246,6 +262,10 @@ __all__ = [
+     "EngineSynthesisError",
+     "EngineUnavailableError",
+     "EtaConfidence",
++    "G2LexFileRef",
++    "G2LexInspection",
++    "LexiconCatalogEntry",
++    "LexiconDiscoveryResult",
+     "ModelArtifact",
+     "ModelInstallRequest",
+     "ModelInstallResult",
+@@ -259,6 +279,8 @@ __all__ = [
+     "PreflightReport",
+     "ProfileError",
+     "PronunciationSpan",
++    "PronunciationStack",
++    "PronunciationStackSource",
+     "RenderEstimate",
+     "RenderEvent",
+     "RenderEventCallback",
+@@ -308,6 +330,7 @@ __all__ = [
+     "clone_voice_profile",
+     "create_render_profile",
+     "create_voice_source",
++    "discover_lexicons",
+     "discover_targets",
+     "duplicate_voice_groups",
+     "engine_options",
+@@ -318,6 +341,9 @@ __all__ = [
+     "inspect_bundle",
+     "inspect_bundle_render",
+     "inspect_bundle_roles",
++    "inspect_g2lex_file",
++    "inspect_lexicon",
++    "inspect_pronunciation_stack",
+     "inspect_voice",
+     "install_model",
+     "list_bundle_variants",
+@@ -336,6 +362,7 @@ __all__ = [
+     "onnx_runtime_status",
+     "open_session",
+     "parse_voice_selector",
++    "pin_g2lex_files",
+     "preflight_render_plan",
+     "refresh_render_profile",
+     "remove_model",
+@@ -347,6 +374,7 @@ __all__ = [
+     "render_renderplan",
+     "render_renderplan_memory",
+     "resolve_prepared_voice",
++    "resolve_pronunciation_options",
+     "resolve_reference_audio",
+     "resolve_voice",
+     "role_voice_identity",
+diff --git a/voicerender/cli.py b/voicerender/cli.py
+index c4968e3..1cd58ca 100644
+--- a/voicerender/cli.py
++++ b/voicerender/cli.py
+@@ -44,11 +44,17 @@ from .errors import (
+     EngineUnavailableError,
+     InvalidEngineOptionError,
+     InvalidEngineVoiceError,
+-    ProfileError,
+     UnsupportedSynthesisFeatureError,
+     VoiceRenderError,
+ )
+ from .events import RenderEvent, RenderEventKind
++from .lexicons_api import (
++    discover_lexicons,
++    inspect_g2lex_file,
++    inspect_lexicon,
++    inspect_pronunciation_stack,
++    resolve_pronunciation_options,
++)
+ from .models_api import (
+     ModelInstallRequest,
+     ModelInstallResult,
+@@ -986,153 +992,25 @@ def _json_options(entries: list[str], *, label: str = "--option") -> dict[str, A
+     return result
+
+
+-def _inspection_to_dict(inspection: Any) -> dict[str, Any]:
+-    to_dict = getattr(inspection, "to_dict", None)
+-    if callable(to_dict):
+-        value = to_dict()
+-    elif isinstance(inspection, Mapping):
+-        value = dict(inspection)
+-    else:
+-        raise TypeError("Engine returned an invalid G2Lex inspection result")
+-    if not isinstance(value, Mapping):
+-        raise TypeError("Engine returned an invalid G2Lex inspection result")
+-    return dict(value)
+-
+-
+-def _pin_g2lex_files(adapter: Any, files: Any, language: str) -> list[dict[str, str]]:
+-    if isinstance(files, (str, Path, Mapping)):
+-        entries = (files,)
+-    else:
+-        try:
+-            entries = tuple(files)
+-        except TypeError as exc:
+-            raise ValueError(
+-                "g2lex_files must be a sequence of file paths or tables"
+-            ) from exc
+-    pinned: list[dict[str, str]] = []
+-    seen_paths: set[str] = set()
+-    requested_language = language.strip().casefold().replace("_", "-")
+-    inspector = getattr(adapter, "inspect_g2lex_file", None)
+-    if not callable(inspector):
+-        raise TypeError(
+-            f"Engine {adapter.id!r} does not support local G2Lex inspection"
+-        )
+-    for entry in entries:
+-        if isinstance(entry, Mapping):
+-            raw_path = entry.get("path")
+-            expected_sha256 = entry.get("sha256")
+-            expected_logical_sha256 = entry.get("logical_sha256")
+-        else:
+-            raw_path = entry
+-            expected_sha256 = None
+-            expected_logical_sha256 = None
+-        if not isinstance(raw_path, (str, Path)) or not str(raw_path).strip():
+-            raise ValueError("Each G2Lex file reference requires a non-empty path")
+-        path = Path(raw_path).expanduser().resolve(strict=True)
+-        path_key = str(path)
+-        if path_key in seen_paths:
+-            raise ValueError(f"Duplicate G2Lex file path: {path}")
+-        seen_paths.add(path_key)
+-        details = _inspection_to_dict(inspector(str(path)))
+-        if details.get("valid") is False:
+-            raise ValueError(
+-                str(details.get("reason") or f"G2Lex file {path} is invalid")
+-            )
+-        if details.get("compatible") is False:
+-            raise ValueError(
+-                str(details.get("reason") or f"G2Lex file {path} is incompatible")
+-            )
+-        metadata = details.get("metadata")
+-        if not isinstance(metadata, Mapping):
+-            raise TypeError(f"G2Lex inspection for {path} has no metadata table")
+-        actual_sha256 = details.get("sha256")
+-        actual_logical_sha256 = details.get("logical_sha256")
+-        if not isinstance(actual_sha256, str) or not actual_sha256:
+-            raise ValueError(f"G2Lex inspection for {path} has no content SHA-256")
+-        if expected_sha256 is not None and _hash_key(expected_sha256) != _hash_key(
+-            actual_sha256
+-        ):
+-            raise ValueError(f"G2Lex file changed since it was pinned: {path}")
+-        if expected_logical_sha256 is not None and _hash_key(
+-            expected_logical_sha256
+-        ) != _hash_key(actual_logical_sha256 or ""):
+-            raise ValueError(
+-                f"G2Lex logical content changed since it was pinned: {path}"
+-            )
+-        file_language = metadata.get("language") or metadata.get("locale")
+-        if not isinstance(file_language, str) or not file_language.strip():
+-            raise ValueError(f"G2Lex file {path} has no language metadata")
+-        normalized_file_language = file_language.strip().casefold().replace("_", "-")
+-        if normalized_file_language != requested_language:
+-            raise ValueError(
+-                f"G2Lex file {path} is for {normalized_file_language!r}, "
+-                f"not profile language {requested_language!r}"
+-            )
+-        encoding = metadata.get("phoneme_encoding")
+-        if not isinstance(encoding, str) or not encoding.strip():
+-            raise ValueError(f"G2Lex file {path} has no phoneme_encoding metadata")
+-        ref = {"path": str(path), "sha256": actual_sha256}
+-        if actual_logical_sha256 is not None:
+-            ref["logical_sha256"] = str(actual_logical_sha256)
+-        ref["language"] = normalized_file_language
+-        ref["phoneme_encoding"] = encoding.strip().casefold()
+-        pinned.append(ref)
+-    return pinned
+-
+-
+-def _hash_key(value: Any) -> str:
+-    if not isinstance(value, str):
+-        return ""
+-    return value.strip().casefold().removeprefix("sha256:")
+-
+-
+ def _profile_pronunciation_options(
+     engine: str,
+     language: str,
+     options: Mapping[str, Any],
+     *,
++    target: str | None,
+     lexicon_names: list[str],
+     g2lex_paths: list[Path],
+     lexicon_data_policy: str | None,
+ ) -> dict[str, Any]:
+-    result = dict(options)
+-    if lexicon_names and "lexicons" in result:
+-        raise ValueError("--lexicon conflicts with generic --option lexicons=...")
+-    if g2lex_paths and "g2lex_files" in result:
+-        raise ValueError("--g2lex conflicts with generic --option g2lex_files=...")
+-    if lexicon_data_policy is not None and "lexicon_data_policy" in result:
+-        raise ValueError(
+-            "--lexicon-data-policy conflicts with generic --option lexicon_data_policy=..."
+-        )
+-    normalized_names = [name.strip() for name in lexicon_names]
+-    if any(not name for name in normalized_names):
+-        raise ValueError("--lexicon values must not be empty")
+-    seen_names: set[str] = set()
+-    for name in normalized_names:
+-        key = name.casefold()
+-        if key in seen_names:
+-            raise ValueError(f"Duplicate --lexicon selector: {name}")
+-        seen_names.add(key)
+-    if normalized_names:
+-        result["lexicons"] = normalized_names
+-    if lexicon_data_policy is not None:
+-        result["lexicon_data_policy"] = lexicon_data_policy
+-
+-    raw_files: Any = g2lex_paths if g2lex_paths else result.get("g2lex_files")
+-    if raw_files is not None:
+-        adapter = get_adapter(engine)
+-        if not adapter.capabilities().supports_lexicons:
+-            raise ValueError(
+-                f"Engine {engine!r} does not support pronunciation lexicons"
+-            )
+-        result["g2lex_files"] = _pin_g2lex_files(adapter, raw_files, language)
+-    elif normalized_names or lexicon_data_policy is not None:
+-        adapter = get_adapter(engine)
+-        if not adapter.capabilities().supports_lexicons:
+-            raise ValueError(
+-                f"Engine {engine!r} does not support pronunciation lexicons"
+-            )
+-    return result
++    return resolve_pronunciation_options(
++        engine=engine,
++        language=language,
++        target=target,
++        options=options,
++        lexicons=lexicon_names or None,
++        g2lex_files=g2lex_paths or None,
++        lexicon_data_policy=lexicon_data_policy,
++    )
+
+
+ def _profile_short_sentence_option(
+@@ -1162,41 +1040,29 @@ def _profile_short_sentence_option(
+
+ def _pronunciation_stack_for_binding(
+     binding: Mapping[str, Any], language: str
+-) -> dict[str, Any] | None:
+-    renderer = binding.get("renderer")
+-    if not isinstance(renderer, str):
+-        return None
+-    try:
+-        adapter = get_adapter(renderer)
+-    except (ImportError, ProfileError):
+-        return None
+-    reader = getattr(adapter, "pronunciation_stack", None)
+-    if not callable(reader):
+-        return None
++) -> dict[str, Any]:
++    stack = inspect_pronunciation_stack(binding, language=language)
++    payload = stack.to_dict()
++    payload["target_id"] = payload["target"]
++    payload["local_g2lex"] = [
++        source.to_dict() for source in stack.sources if source.kind == "local_g2lex"
++    ]
++    payload["named_lexicons"] = [
++        source.to_dict() for source in stack.sources if source.kind == "named_lexicon"
++    ]
+     options = binding.get("options", {})
+-    if not isinstance(options, Mapping):
+-        return {
+-            "engine": renderer,
+-            "language": language,
+-            "error": "invalid options table",
+-        }
+-    try:
+-        return dict(
+-            reader(
+-                language=language,
+-                target_id=str(binding.get("target_id", "unknown")),
+-                options=options,
+-            )
+-        )
+-    except (
+-        AttributeError,
+-        EngineError,
+-        ImportError,
+-        OSError,
+-        TypeError,
+-        ValueError,
+-    ) as exc:
+-        return {"engine": renderer, "language": language, "error": str(exc)}
++    if isinstance(options, Mapping):
++        for key in (
++            "lexicon_data_policy",
++            "g2p_fallback",
++            "resolve_heteronyms",
++            "heteronym_policy",
++        ):
++            if key in options:
++                payload[key] = options[key]
++    if stack.diagnostics:
++        payload["error"] = "; ".join(stack.diagnostics)
++    return payload
+
+
+ def _pronunciation_stacks_for_plan(plan: Any) -> list[dict[str, Any]]:
+@@ -2461,16 +2327,14 @@ def main(argv: list[str] | None = None) -> int:
+                 return 0
+
+         if args.command == "lexicons":
+-            adapter = get_adapter(args.engine)
+             if args.lexicons_command == "inspect-file":
+-                inspector = getattr(adapter, "inspect_g2lex_file", None)
+-                if not callable(inspector):
+-                    raise ValueError(
+-                        f"Engine {adapter.id!r} does not support local G2Lex inspection"
+-                    )
+-                payload = _inspection_to_dict(inspector(str(args.path)))
+-                if "valid" not in payload:
+-                    payload["valid"] = True
++                inspection = inspect_g2lex_file(args.path, engine=args.engine)
++                payload = inspection.to_dict()
++                payload.pop("engine", None)
++                payload.pop("diagnostics", None)
++                payload = {
++                    key: value for key, value in payload.items() if value is not None
++                }
+                 if args.json:
+                     print(
+                         json.dumps(
+@@ -2487,30 +2351,17 @@ def main(argv: list[str] | None = None) -> int:
+                             print(f"  {key}: {metadata[key]}")
+                 return 0
+
+-            discover = getattr(adapter, "discover_lexicons", None)
+-            if not callable(discover):
+-                raise ValueError(
+-                    f"Engine {adapter.id!r} does not support named lexicon discovery"
+-                )
+-            entries, _ = discover(
+-                language=args.lang,
+-                model=args.target,
+-                offline=args.offline,
+-                refresh=args.refresh,
+-                preference=args.preference,
+-            )
+-            rows = [_inspection_to_dict(entry) for entry in entries]
+             if args.lexicons_command == "inspect":
+-                entry = next(
+-                    (item for item in entries if item.selector == args.selector), None
++                entry = inspect_lexicon(
++                    args.selector,
++                    engine=args.engine,
++                    language=args.lang,
++                    target=args.target,
++                    offline=args.offline,
++                    refresh=args.refresh,
++                    preference=args.preference,
+                 )
+-                if entry is None:
+-                    available = ", ".join(item.selector for item in entries) or "none"
+-                    raise ValueError(
+-                        f"Lexicon selector {args.selector!r} is not available for {args.lang or 'all languages'}. "
+-                        f"Available selectors: {available}"
+-                    )
+-                payload = _inspection_to_dict(entry)
++                payload = entry.to_dict()
+                 if args.json:
+                     print(
+                         json.dumps(
+@@ -2521,22 +2372,32 @@ def main(argv: list[str] | None = None) -> int:
+                     for key, value in payload.items():
+                         print(f"{key}: {_display_cli_value(value)}")
+                 return 0
++
++            lexicon_result = discover_lexicons(
++                engine=args.engine,
++                language=args.lang,
++                target=args.target,
++                offline=args.offline,
++                refresh=args.refresh,
++                preference=args.preference,
++            )
+             if args.json:
++                rows = [entry.to_dict() for entry in lexicon_result.entries]
+                 print(json.dumps(rows, ensure_ascii=False, indent=2, sort_keys=True))
+             else:
+                 print(
+                     "SELECTOR\tLANGUAGE\tDEFAULT\tINSTALLED\tENCODING\tBACKEND\tASSET ID\tMODEL SUPPORT"
+                 )
+-                for item in entries:
++                for lexicon_entry in lexicon_result.entries:
+                     installed = (
+                         "unknown"
+-                        if item.installed is None
+-                        else str(item.installed).lower()
++                        if lexicon_entry.installed is None
++                        else str(lexicon_entry.installed).lower()
+                     )
+                     print(
+-                        f"{item.selector}\t{item.locale}\t{str(item.default).lower()}\t{installed}\t"
+-                        f"{item.phoneme_encoding or '-'}\t{item.data_backend or '-'}\t"
+-                        f"{item.asset_id or '-'}\t{item.model_support}"
++                        f"{lexicon_entry.selector}\t{lexicon_entry.locale}\t{str(lexicon_entry.default).lower()}\t{installed}\t"
++                        f"{lexicon_entry.phoneme_encoding or '-'}\t{lexicon_entry.data_backend or '-'}\t"
++                        f"{lexicon_entry.asset_id or '-'}\t{lexicon_entry.model_support}"
+                     )
+             return 0
+
+@@ -2783,6 +2644,7 @@ def main(argv: list[str] | None = None) -> int:
+                     args.engine,
+                     args.language,
+                     _json_options(args.option),
++                    target=args.target,
+                     lexicon_names=args.lexicon,
+                     g2lex_paths=args.g2lex,
+                     lexicon_data_policy=args.lexicon_data_policy,
+@@ -2930,6 +2792,7 @@ def main(argv: list[str] | None = None) -> int:
+                             args.engine,
+                             args.language,
+                             _json_options(args.option),
++                            target=args.target,
+                             lexicon_names=args.lexicon,
+                             g2lex_paths=args.g2lex,
+                             lexicon_data_policy=args.lexicon_data_policy,
+diff --git a/voicerender/engines/kittensynth.py b/voicerender/engines/kittensynth.py
+index 65d887a..f0d9791 100644
+--- a/voicerender/engines/kittensynth.py
++++ b/voicerender/engines/kittensynth.py
+@@ -177,10 +177,19 @@ def _language_values(value: Any) -> tuple[str, str, str]:
+     return base or "unknown", normalized or base or "unknown", raw
+
+
++def _string_tuple(value: Any) -> tuple[str, ...]:
++    if not isinstance(value, (tuple, list)):
++        return ()
++    return tuple(item for item in value if isinstance(item, str) and item)
++
++
+ def _target_from_model(model: Any) -> SynthesisTarget:
+     language, locale, raw_language = _language_values(model.language)
+     quality = model.quality
+     voices = tuple(str(voice) for voice in model.voice_ids)
++    languages = _string_tuple(model.metadata.get("language_codes"))
++    if not languages and locale != "unknown":
++        languages = (locale,)
+     display_name = str(model.display_name)
+     if model.version:
+         display_name = f"{display_name} {model.version}"
+@@ -214,7 +223,7 @@ def _target_from_model(model: Any) -> SynthesisTarget:
+         engine="kitten",
+         id=str(model.id),
+         display_name=display_name,
+-        languages=(locale,) if locale and locale != "unknown" else (),
++        languages=languages,
+         status="ready",
+         runtime_available=bool(model.runtime_available),
+         sample_rate=model.sample_rate,
+@@ -226,6 +235,7 @@ def _target_from_model(model: Any) -> SynthesisTarget:
+                 language=language_base(voice.language) or language,
+                 locale=normalize_locale_tag(voice.locale) or locale,
+                 language_label=str(voice.language_label or raw_language),
++                languages=_string_tuple(getattr(voice, "languages", ())),
+             )
+             for voice in model.voices
+         ),
+diff --git a/voicerender/engines/kokoro.py b/voicerender/engines/kokoro.py
+index 644f78c..982584e 100644
+--- a/voicerender/engines/kokoro.py
++++ b/voicerender/engines/kokoro.py
+@@ -1487,7 +1487,30 @@ class PyKokoroEngineAdapter:
+                 "Installed PyKokoro does not expose local G2Lex inspection",
+                 code="pykokoro.g2lex_inspection_unavailable",
+             )
+-        return inspector(path)
++        inspection = inspector(path)
++        if isinstance(inspection, Mapping):
++            if (
++                "valid" in inspection
++                or "sha256" not in inspection
++                or "metadata" not in inspection
++            ):
++                return inspection
++            return {**inspection, "valid": True}
++        if not hasattr(inspection, "sha256") or not hasattr(inspection, "metadata"):
++            return inspection
++
++        return {
++            "valid": getattr(inspection, "valid", True),
++            "path": getattr(inspection, "path", path),
++            "sha256": inspection.sha256,
++            "logical_sha256": getattr(inspection, "logical_sha256", None),
++            "metadata": inspection.metadata,
++            "language": getattr(inspection, "language", None),
++            "phoneme_encoding": getattr(inspection, "phoneme_encoding", None),
++            "compatible": getattr(inspection, "compatible", None),
++            "reason": getattr(inspection, "reason", None),
++            "diagnostics": getattr(inspection, "diagnostics", ()),
++        }
+
+     def bind_reference_voice(
+         self,
+@@ -2240,7 +2263,6 @@ class PyKokoroEngineAdapter:
+             inspection = self.inspect_g2lex_file(str(raw_path))
+             identities.append(
+                 {
+-                    "path": inspection.path,
+                     "sha256": inspection.sha256,
+                     "logical_sha256": inspection.logical_sha256,
+                 }
+@@ -2258,6 +2280,7 @@ class PyKokoroEngineAdapter:
+             for key, value in options.items()
+             if key
+             not in {
++                "g2lex_files",
+                 "voice_source",
+                 "voice_enrollment",
+                 "voice_catalog_path",
+diff --git a/voicerender/lexicons.py b/voicerender/lexicons.py
+index 29e6dec..12df16b 100644
+--- a/voicerender/lexicons.py
++++ b/voicerender/lexicons.py
+@@ -2,9 +2,13 @@
+
+ from __future__ import annotations
+
+-from dataclasses import dataclass
++from collections.abc import Mapping
++from dataclasses import dataclass, field
++from pathlib import Path
+ from typing import Any
+
++from .jsonutil import json_value
++
+
+ @dataclass(frozen=True, slots=True)
+ class LexiconCatalogEntry:
+@@ -46,3 +50,139 @@ class LexiconCatalogEntry:
+             "logical_sha256": self.logical_sha256,
+             "compatibility_reason": self.compatibility_reason,
+         }
++
++
++@dataclass(frozen=True, slots=True)
++class LexiconDiscoveryResult:
++    """Engine-neutral named-lexicon catalog result."""
++
++    engine: str
++    language: str | None
++    target: str | None
++    entries: tuple[LexiconCatalogEntry, ...]
++    diagnostics: tuple[str, ...] = ()
++    catalog_available: bool | None = None
++    provenance: Mapping[str, Any] | None = None
++
++    def to_dict(self) -> dict[str, Any]:
++        return {
++            "engine": self.engine,
++            "language": self.language,
++            "target": self.target,
++            "entries": [entry.to_dict() for entry in self.entries],
++            "diagnostics": list(self.diagnostics),
++            "catalog_available": self.catalog_available,
++            "provenance": (
++                json_value(self.provenance, label="lexicon catalog provenance")
++                if self.provenance is not None
++                else None
++            ),
++        }
++
++
++@dataclass(frozen=True, slots=True)
++class G2LexInspection:
++    """Typed, engine-neutral inspection of one local G2Lex file."""
++
++    engine: str
++    path: Path
++    valid: bool
++    compatible: bool | None = None
++    reason: str | None = None
++    sha256: str | None = None
++    logical_sha256: str | None = None
++    language: str | None = None
++    phoneme_encoding: str | None = None
++    metadata: Mapping[str, Any] = field(default_factory=dict)
++    diagnostics: tuple[str, ...] = ()
++
++    def to_dict(self) -> dict[str, Any]:
++        return {
++            "engine": self.engine,
++            "path": self.path.as_posix(),
++            "valid": self.valid,
++            "compatible": self.compatible,
++            "reason": self.reason,
++            "sha256": self.sha256,
++            "logical_sha256": self.logical_sha256,
++            "language": self.language,
++            "phoneme_encoding": self.phoneme_encoding,
++            "metadata": json_value(self.metadata, label="G2Lex metadata"),
++            "diagnostics": list(self.diagnostics),
++        }
++
++
++@dataclass(frozen=True, slots=True)
++class G2LexFileRef:
++    """Canonical content-pinned reference to a local G2Lex file."""
++
++    path: Path
++    sha256: str
++    language: str
++    phoneme_encoding: str
++    logical_sha256: str | None = None
++
++    def to_dict(self) -> dict[str, Any]:
++        return {
++            "path": self.path.as_posix(),
++            "sha256": self.sha256,
++            "logical_sha256": self.logical_sha256,
++            "language": self.language,
++            "phoneme_encoding": self.phoneme_encoding,
++        }
++
++
++@dataclass(frozen=True, slots=True)
++class PronunciationStackSource:
++    """One selected or effective source in an engine pronunciation stack."""
++
++    kind: str
++    status: str = "unknown"
++    selector: str | None = None
++    path: str | None = None
++    asset_id: str | None = None
++    sha256: str | None = None
++    logical_sha256: str | None = None
++    selected: bool = True
++    effective: bool | None = None
++    diagnostics: tuple[str, ...] = ()
++
++    def to_dict(self) -> dict[str, Any]:
++        return {
++            "kind": self.kind,
++            "status": self.status,
++            "selector": self.selector,
++            "path": self.path,
++            "asset_id": self.asset_id,
++            "sha256": self.sha256,
++            "logical_sha256": self.logical_sha256,
++            "selected": self.selected,
++            "effective": self.effective,
++            "diagnostics": list(self.diagnostics),
++        }
++
++
++@dataclass(frozen=True, slots=True)
++class PronunciationStack:
++    """Ordered pronunciation sources and engine-confirmed precedence details."""
++
++    engine: str
++    language: str
++    target: str | None
++    sources: tuple[PronunciationStackSource, ...]
++    precedence: tuple[str, ...] = ()
++    fallback: tuple[str, ...] = ()
++    unresolved: bool = False
++    diagnostics: tuple[str, ...] = ()
++
++    def to_dict(self) -> dict[str, Any]:
++        return {
++            "engine": self.engine,
++            "language": self.language,
++            "target": self.target,
++            "sources": [source.to_dict() for source in self.sources],
++            "precedence": list(self.precedence),
++            "fallback": list(self.fallback),
++            "unresolved": self.unresolved,
++            "diagnostics": list(self.diagnostics),
++        }
+diff --git a/voicerender/lexicons_api.py b/voicerender/lexicons_api.py
+new file mode 100644
+index 0000000..dcb6fd2
+--- /dev/null
++++ b/voicerender/lexicons_api.py
+@@ -0,0 +1,1169 @@
++"""Public APIs for discovering and inspecting pronunciation sources."""
++
++from __future__ import annotations
++
++from collections.abc import Mapping, Sequence
++from pathlib import Path
++from typing import Any
++
++from .engines.registry import get_adapter, normalize_engine_id
++from .errors import EngineError, EngineSelectionError, ProfileError
++from .jsonutil import json_value
++from .lexicons import (
++    G2LexFileRef,
++    G2LexInspection,
++    LexiconCatalogEntry,
++    LexiconDiscoveryResult,
++    PronunciationStack,
++    PronunciationStackSource,
++)
++
++
++def discover_lexicons(
++    *,
++    engine: str,
++    language: str | None = None,
++    target: str | None = None,
++    offline: bool = False,
++    refresh: bool = False,
++    preference: str = "auto",
++) -> LexiconDiscoveryResult:
++    """Discover named pronunciation sources without opening a synthesis runtime."""
++    engine_id = normalize_engine_id(engine)
++    adapter = get_adapter(engine_id)
++    capabilities = adapter.capabilities()
++    discover = getattr(adapter, "discover_lexicons", None)
++    if not capabilities.supports_lexicons or not callable(discover):
++        raise EngineSelectionError(
++            f"Engine {engine_id!r} does not support named lexicon discovery",
++            code="pronunciation.unsupported_capability",
++            engine=engine_id,
++            target_id=target,
++            language=language,
++            source="lexicon_catalog",
++        )
++
++    try:
++        raw_entries, catalog = discover(
++            language=language,
++            model=target,
++            offline=offline,
++            refresh=refresh,
++            preference=preference,
++        )
++        entries = tuple(raw_entries)
++    except Exception as exc:
++        raise EngineSelectionError(
++            f"Named lexicon discovery failed for engine {engine_id!r}",
++            code="pronunciation.discovery_failed",
++            engine=engine_id,
++            target_id=target,
++            language=language,
++            source="lexicon_catalog",
++            native_error_type=type(exc).__name__,
++        ) from exc
++
++    if any(not isinstance(entry, LexiconCatalogEntry) for entry in entries):
++        raise EngineSelectionError(
++            f"Engine {engine_id!r} returned an invalid lexicon catalog entry",
++            code="pronunciation.discovery_failed",
++            engine=engine_id,
++            target_id=target,
++            language=language,
++            source="lexicon_catalog",
++        )
++
++    return LexiconDiscoveryResult(
++        engine=engine_id,
++        language=language,
++        target=target,
++        entries=entries,
++        diagnostics=_catalog_diagnostics(catalog),
++        catalog_available=_catalog_availability(catalog),
++        provenance=_catalog_provenance(catalog),
++    )
++
++
++def inspect_lexicon(
++    selector: str,
++    *,
++    engine: str,
++    language: str | None = None,
++    target: str | None = None,
++    offline: bool = False,
++    refresh: bool = False,
++    preference: str = "auto",
++) -> LexiconCatalogEntry:
++    """Return one named lexicon, rejecting unknown and duplicate selectors."""
++    if not selector.strip():
++        raise EngineSelectionError(
++            "A non-empty lexicon selector is required",
++            code="pronunciation.selector_unknown",
++            engine=normalize_engine_id(engine),
++            target_id=target,
++            language=language,
++            source="lexicon_catalog",
++        )
++
++    result = discover_lexicons(
++        engine=engine,
++        language=language,
++        target=target,
++        offline=offline,
++        refresh=refresh,
++        preference=preference,
++    )
++    matches = tuple(entry for entry in result.entries if entry.selector == selector)
++    if len(matches) == 1:
++        return matches[0]
++
++    if not matches:
++        available = ", ".join(entry.selector for entry in result.entries) or "none"
++        raise EngineSelectionError(
++            f"Lexicon selector {selector!r} was not found for "
++            f"{language or 'all languages'}; available selectors: {available}",
++            code="pronunciation.selector_unknown",
++            engine=result.engine,
++            target_id=target,
++            language=language,
++            source=selector,
++        )
++
++    raise EngineSelectionError(
++        f"Lexicon selector {selector!r} is ambiguous for engine {result.engine!r}",
++        code="pronunciation.selector_ambiguous",
++        engine=result.engine,
++        target_id=target,
++        language=language,
++        source=selector,
++    )
++
++
++def inspect_g2lex_file(path: str | Path, *, engine: str) -> G2LexInspection:
++    """Inspect a local G2Lex manifest without loading pronunciation entries."""
++    engine_id = normalize_engine_id(engine)
++    adapter = get_adapter(engine_id)
++    inspector = getattr(adapter, "inspect_g2lex_file", None)
++    if not adapter.capabilities().supports_lexicons or not callable(inspector):
++        raise EngineSelectionError(
++            f"Engine {engine_id!r} does not support local G2Lex inspection",
++            code="pronunciation.unsupported_capability",
++            engine=engine_id,
++            source=str(path),
++        )
++
++    if not isinstance(path, (str, Path)) or not str(path).strip():
++        return G2LexInspection(
++            engine=engine_id,
++            path=Path.cwd(),
++            valid=False,
++            reason="A non-empty G2Lex path is required.",
++            diagnostics=("A non-empty G2Lex path is required.",),
++        )
++
++    try:
++        canonical_path = Path(path).expanduser().resolve(strict=False)
++    except (OSError, RuntimeError) as exc:
++        return G2LexInspection(
++            engine=engine_id,
++            path=Path(path).expanduser(),
++            valid=False,
++            reason=f"G2Lex path could not be resolved ({type(exc).__name__}).",
++            diagnostics=(f"G2Lex path could not be resolved ({type(exc).__name__}).",),
++        )
++
++    if not canonical_path.is_file():
++        reason = (
++            "G2Lex file does not exist."
++            if not canonical_path.exists()
++            else "G2Lex path is not a regular file."
++        )
++        return G2LexInspection(
++            engine=engine_id,
++            path=canonical_path,
++            valid=False,
++            reason=reason,
++            diagnostics=(reason,),
++        )
++
++    try:
++        raw = inspector(canonical_path.as_posix())
++    except (OSError, TypeError, ValueError) as exc:
++        reason = f"G2Lex inspection failed ({type(exc).__name__})."
++        return G2LexInspection(
++            engine=engine_id,
++            path=canonical_path,
++            valid=False,
++            reason=reason,
++            diagnostics=(reason,),
++        )
++    except Exception as exc:
++        raise EngineSelectionError(
++            f"G2Lex inspection failed for engine {engine_id!r}",
++            code="pronunciation.file_inspection_failed",
++            engine=engine_id,
++            source=canonical_path.as_posix(),
++            native_error_type=type(exc).__name__,
++        ) from exc
++
++    try:
++        details = json_value(raw, label="G2Lex inspection")
++    except (TypeError, ValueError) as exc:
++        reason = f"Engine returned non-JSON inspection metadata ({type(exc).__name__})."
++        return G2LexInspection(
++            engine=engine_id,
++            path=canonical_path,
++            valid=False,
++            reason=reason,
++            diagnostics=(reason,),
++        )
++    if not isinstance(details, Mapping):
++        reason = "Engine returned an invalid G2Lex inspection record."
++        return G2LexInspection(
++            engine=engine_id,
++            path=canonical_path,
++            valid=False,
++            reason=reason,
++            diagnostics=(reason,),
++        )
++
++    raw_valid = details.get("valid", False)
++    valid = raw_valid is True
++    raw_metadata = details.get("metadata", {})
++    metadata = dict(raw_metadata) if isinstance(raw_metadata, Mapping) else {}
++    raw_diagnostics = details.get("diagnostics", ())
++    diagnostics = (
++        [item for item in raw_diagnostics if isinstance(item, str)]
++        if isinstance(raw_diagnostics, (tuple, list))
++        else []
++    )
++    reason_value = details.get("reason")
++    inspection_reason = reason_value if isinstance(reason_value, str) else None
++    if not valid and inspection_reason and inspection_reason not in diagnostics:
++        diagnostics.append(inspection_reason)
++
++    def optional_string(value: Any) -> str | None:
++        return value if isinstance(value, str) else None
++
++    language = optional_string(details.get("language")) or optional_string(
++        metadata.get("language") or metadata.get("locale")
++    )
++    encoding = optional_string(details.get("phoneme_encoding")) or optional_string(
++        metadata.get("phoneme_encoding")
++    )
++    compatible_value = details.get("compatible")
++    compatible = compatible_value if isinstance(compatible_value, bool) else None
++    return G2LexInspection(
++        engine=engine_id,
++        path=canonical_path,
++        valid=valid,
++        compatible=compatible,
++        reason=inspection_reason,
++        sha256=optional_string(details.get("sha256")),
++        logical_sha256=optional_string(details.get("logical_sha256")),
++        language=language,
++        phoneme_encoding=encoding,
++        metadata=metadata,
++        diagnostics=tuple(diagnostics),
++    )
++
++
++def pin_g2lex_files(
++    paths: Any,
++    *,
++    engine: str,
++    language: str,
++    target: str | None = None,
++) -> tuple[G2LexFileRef, ...]:
++    """Inspect and pin ordered local G2Lex paths for one engine binding."""
++    engine_id = normalize_engine_id(engine)
++    if paths is None:
++        return ()
++    if isinstance(paths, (str, Path, Mapping, G2LexFileRef)):
++        entries = (paths,)
++    else:
++        try:
++            entries = tuple(paths)
++        except TypeError as exc:
++            raise EngineSelectionError(
++                "g2lex_files must be a path or a sequence of file references",
++                code="pronunciation.invalid_file",
++                engine=engine_id,
++                target_id=target,
++                language=language,
++                source="g2lex_files",
++            ) from exc
++
++    requested_language = _normalize_language(language)
++    if not requested_language:
++        raise EngineSelectionError(
++            "A non-empty language is required to pin G2Lex files",
++            code="pronunciation.incompatible_language",
++            engine=engine_id,
++            target_id=target,
++            language=language,
++            source="g2lex_files",
++        )
++
++    adapter = get_adapter(engine_id)
++    capabilities = adapter.capabilities()
++    if not capabilities.supports_lexicons:
++        raise EngineSelectionError(
++            f"Engine {engine_id!r} does not support local G2Lex files",
++            code="pronunciation.unsupported_capability",
++            engine=engine_id,
++            target_id=target,
++            language=language,
++            source="g2lex_files",
++        )
++    supported_encodings = {
++        item.casefold()
++        for item in getattr(capabilities, "pronunciation_alphabets", ())
++        if isinstance(item, str)
++    }
++
++    pinned: list[G2LexFileRef] = []
++    seen_paths: set[str] = set()
++    for entry in entries:
++        raw_path: Any
++        expected_sha256: Any
++        expected_logical_sha256: Any
++        if isinstance(entry, G2LexFileRef):
++            raw_path = entry.path
++            expected_sha256 = entry.sha256
++            expected_logical_sha256 = entry.logical_sha256
++        elif isinstance(entry, Mapping):
++            raw_path = entry.get("path")
++            expected_sha256 = entry.get("sha256")
++            expected_logical_sha256 = entry.get("logical_sha256")
++        else:
++            raw_path = entry
++            expected_sha256 = None
++            expected_logical_sha256 = None
++
++        if not isinstance(raw_path, (str, Path)) or not str(raw_path).strip():
++            raise EngineSelectionError(
++                "Each G2Lex reference requires a non-empty path",
++                code="pronunciation.invalid_file",
++                engine=engine_id,
++                target_id=target,
++                language=language,
++                source="g2lex_files",
++            )
++        canonical_path = Path(raw_path).expanduser().resolve(strict=False)
++        path_key = canonical_path.as_posix()
++        if engine_id == "kitten":
++            path_key = path_key.casefold()
++        if path_key in seen_paths:
++            raise EngineSelectionError(
++                f"Duplicate G2Lex file path: {canonical_path}",
++                code="pronunciation.duplicate_source",
++                engine=engine_id,
++                target_id=target,
++                language=language,
++                source=canonical_path.as_posix(),
++            )
++        seen_paths.add(path_key)
++
++        inspection = inspect_g2lex_file(canonical_path, engine=engine_id)
++        if not inspection.valid:
++            raise EngineSelectionError(
++                inspection.reason or f"G2Lex file {canonical_path} is invalid",
++                code="pronunciation.invalid_file",
++                engine=engine_id,
++                target_id=target,
++                language=language,
++                source=canonical_path.as_posix(),
++            )
++        if inspection.compatible is False:
++            raise EngineSelectionError(
++                inspection.reason or f"G2Lex file {canonical_path} is incompatible",
++                code="pronunciation.incompatible_file",
++                engine=engine_id,
++                target_id=target,
++                language=language,
++                source=canonical_path.as_posix(),
++            )
++
++        file_language = _normalize_language(inspection.language or "")
++        if not file_language:
++            raise EngineSelectionError(
++                f"G2Lex file {canonical_path} has no language metadata",
++                code="pronunciation.invalid_file",
++                engine=engine_id,
++                target_id=target,
++                language=language,
++                source=canonical_path.as_posix(),
++            )
++        if file_language != requested_language:
++            raise EngineSelectionError(
++                f"G2Lex file {canonical_path} is for {file_language!r}, "
++                f"not {requested_language!r}",
++                code="pronunciation.incompatible_language",
++                engine=engine_id,
++                target_id=target,
++                language=language,
++                source=canonical_path.as_posix(),
++            )
++
++        encoding = (inspection.phoneme_encoding or "").strip().casefold()
++        if not encoding:
++            raise EngineSelectionError(
++                f"G2Lex file {canonical_path} has no phoneme encoding metadata",
++                code="pronunciation.invalid_file",
++                engine=engine_id,
++                target_id=target,
++                language=language,
++                source=canonical_path.as_posix(),
++            )
++        if supported_encodings and encoding not in supported_encodings:
++            raise EngineSelectionError(
++                f"Engine {engine_id!r} does not support G2Lex encoding {encoding!r}",
++                code="pronunciation.incompatible_encoding",
++                engine=engine_id,
++                target_id=target,
++                language=language,
++                source=canonical_path.as_posix(),
++            )
++
++        models = inspection.metadata.get("models")
++        if (
++            target is not None
++            and isinstance(models, (tuple, list))
++            and models
++            and all(isinstance(item, str) for item in models)
++            and target not in models
++        ):
++            raise EngineSelectionError(
++                f"G2Lex file {canonical_path} does not support target {target!r}",
++                code="pronunciation.incompatible_model",
++                engine=engine_id,
++                target_id=target,
++                language=language,
++                source=canonical_path.as_posix(),
++            )
++
++        actual_sha256 = inspection.sha256
++        actual_sha_key = _sha256_key(actual_sha256)
++        if actual_sha_key is None:
++            raise EngineSelectionError(
++                f"G2Lex inspection for {canonical_path} has no valid content SHA-256",
++                code="pronunciation.invalid_file",
++                engine=engine_id,
++                target_id=target,
++                language=language,
++                source=canonical_path.as_posix(),
++            )
++        expected_sha_key = _sha256_key(expected_sha256)
++        if expected_sha256 is not None and expected_sha_key is None:
++            raise EngineSelectionError(
++                f"G2Lex file reference for {canonical_path} has an invalid SHA-256 pin",
++                code="pronunciation.invalid_file",
++                engine=engine_id,
++                target_id=target,
++                language=language,
++                source=canonical_path.as_posix(),
++            )
++        if expected_sha_key is not None and expected_sha_key != actual_sha_key:
++            raise EngineSelectionError(
++                f"G2Lex file {canonical_path} changed since it was pinned",
++                code="pronunciation.changed_content",
++                engine=engine_id,
++                target_id=target,
++                language=language,
++                source=canonical_path.as_posix(),
++            )
++
++        actual_logical_sha256 = inspection.logical_sha256
++        actual_logical_key = _sha256_key(actual_logical_sha256)
++        expected_logical_key = _sha256_key(expected_logical_sha256)
++        if expected_logical_sha256 is not None and expected_logical_key is None:
++            raise EngineSelectionError(
++                f"G2Lex file reference for {canonical_path} has an invalid logical SHA-256 pin",
++                code="pronunciation.invalid_file",
++                engine=engine_id,
++                target_id=target,
++                language=language,
++                source=canonical_path.as_posix(),
++            )
++        if (
++            expected_logical_key is not None
++            and expected_logical_key != actual_logical_key
++        ):
++            raise EngineSelectionError(
++                f"G2Lex logical content changed since it was pinned: {canonical_path}",
++                code="pronunciation.changed_content",
++                engine=engine_id,
++                target_id=target,
++                language=language,
++                source=canonical_path.as_posix(),
++            )
++
++        pinned.append(
++            G2LexFileRef(
++                path=inspection.path,
++                sha256=actual_sha256 or "",
++                logical_sha256=actual_logical_sha256,
++                language=file_language,
++                phoneme_encoding=encoding,
++            )
++        )
++    return tuple(pinned)
++
++
++def resolve_pronunciation_options(
++    *,
++    engine: str,
++    language: str,
++    target: str | None = None,
++    options: Mapping[str, Any] | None = None,
++    lexicons: str | Sequence[str] | None = None,
++    g2lex_files: Any = None,
++    lexicon_data_policy: str | None = None,
++) -> dict[str, Any]:
++    """Return canonical pronunciation options without mutating caller inputs."""
++    engine_id = normalize_engine_id(engine)
++    if options is not None and not isinstance(options, Mapping):
++        raise _pronunciation_error(
++            "Pronunciation options must be a mapping",
++            code="pronunciation.invalid_option",
++            engine=engine_id,
++            language=language,
++            target=target,
++            source="options",
++        )
++    result = dict(options or {})
++
++    generic_lexicons_raw = result.get("lexicons")
++    generic_lexicons = (
++        None
++        if generic_lexicons_raw is None
++        else _normalize_lexicon_selectors(
++            generic_lexicons_raw,
++            engine=engine_id,
++            language=language,
++            target=target,
++        )
++    )
++    dedicated_lexicons = (
++        None
++        if lexicons is None
++        else _normalize_lexicon_selectors(
++            lexicons,
++            engine=engine_id,
++            language=language,
++            target=target,
++        )
++    )
++    if (
++        dedicated_lexicons is not None
++        and generic_lexicons is not None
++        and dedicated_lexicons != generic_lexicons
++    ):
++        raise _pronunciation_error(
++            "Dedicated lexicons conflict with options['lexicons']",
++            code="pronunciation.conflicting_options",
++            engine=engine_id,
++            language=language,
++            target=target,
++            source="lexicons",
++        )
++    effective_lexicons = (
++        dedicated_lexicons if dedicated_lexicons is not None else generic_lexicons
++    )
++
++    generic_policy = result.get("lexicon_data_policy")
++    if generic_policy is not None and not isinstance(generic_policy, str):
++        raise _pronunciation_error(
++            "lexicon_data_policy must be 'auto' or 'installed-only'",
++            code="pronunciation.invalid_policy",
++            engine=engine_id,
++            language=language,
++            target=target,
++            source="lexicon_data_policy",
++        )
++    if (
++        lexicon_data_policy is not None
++        and generic_policy is not None
++        and lexicon_data_policy != generic_policy
++    ):
++        raise _pronunciation_error(
++            "Dedicated lexicon_data_policy conflicts with options['lexicon_data_policy']",
++            code="pronunciation.conflicting_options",
++            engine=engine_id,
++            language=language,
++            target=target,
++            source="lexicon_data_policy",
++        )
++    effective_policy = (
++        lexicon_data_policy if lexicon_data_policy is not None else generic_policy
++    )
++    if effective_policy is not None and effective_policy not in {
++        "auto",
++        "installed-only",
++    }:
++        raise _pronunciation_error(
++            "lexicon_data_policy must be 'auto' or 'installed-only'",
++            code="pronunciation.invalid_policy",
++            engine=engine_id,
++            language=language,
++            target=target,
++            source="lexicon_data_policy",
++        )
++
++    generic_files_raw = result.get("g2lex_files")
++    generic_files = (
++        None
++        if generic_files_raw is None
++        else pin_g2lex_files(
++            generic_files_raw,
++            engine=engine_id,
++            language=language,
++            target=target,
++        )
++    )
++    dedicated_files = (
++        None
++        if g2lex_files is None
++        else pin_g2lex_files(
++            g2lex_files,
++            engine=engine_id,
++            language=language,
++            target=target,
++        )
++    )
++    if (
++        dedicated_files is not None
++        and generic_files is not None
++        and tuple(item.to_dict() for item in dedicated_files)
++        != tuple(item.to_dict() for item in generic_files)
++    ):
++        raise _pronunciation_error(
++            "Dedicated g2lex_files conflict with options['g2lex_files']",
++            code="pronunciation.conflicting_options",
++            engine=engine_id,
++            language=language,
++            target=target,
++            source="g2lex_files",
++        )
++    effective_files = dedicated_files if dedicated_files is not None else generic_files
++
++    if effective_lexicons is not None or effective_policy is not None:
++        adapter = get_adapter(engine_id)
++        if not adapter.capabilities().supports_lexicons:
++            raise _pronunciation_error(
++                f"Engine {engine_id!r} does not support pronunciation lexicons",
++                code="pronunciation.unsupported_capability",
++                engine=engine_id,
++                language=language,
++                target=target,
++                source="lexicons",
++            )
++
++    if effective_lexicons is None:
++        result.pop("lexicons", None)
++    else:
++        result["lexicons"] = list(effective_lexicons)
++    if effective_files is None:
++        result.pop("g2lex_files", None)
++    else:
++        result["g2lex_files"] = [item.to_dict() for item in effective_files]
++    if effective_policy is None:
++        result.pop("lexicon_data_policy", None)
++    else:
++        result["lexicon_data_policy"] = effective_policy
++    return result
++
++
++def _normalize_lexicon_selectors(
++    value: Any,
++    *,
++    engine: str,
++    language: str,
++    target: str | None,
++) -> tuple[str, ...]:
++    if isinstance(value, str):
++        entries = (value,)
++    elif isinstance(value, Sequence) and not isinstance(value, (str, bytes)):
++        entries = tuple(value)
++    else:
++        raise _pronunciation_error(
++            "lexicons must be a selector or ordered sequence of selectors",
++            code="pronunciation.invalid_selector",
++            engine=engine,
++            language=language,
++            target=target,
++            source="lexicons",
++        )
++
++    normalized: list[str] = []
++    seen: set[str] = set()
++    for entry in entries:
++        if not isinstance(entry, str) or not entry.strip():
++            raise _pronunciation_error(
++                "Lexicon selectors must be non-empty strings",
++                code="pronunciation.invalid_selector",
++                engine=engine,
++                language=language,
++                target=target,
++                source="lexicons",
++            )
++        selector = entry.strip()
++        key = selector.casefold()
++        if key in seen:
++            raise _pronunciation_error(
++                f"Duplicate lexicon selector: {selector}",
++                code="pronunciation.duplicate_source",
++                engine=engine,
++                language=language,
++                target=target,
++                source=selector,
++            )
++        seen.add(key)
++        normalized.append(selector)
++    return tuple(normalized)
++
++
++def _pronunciation_error(
++    message: str,
++    *,
++    code: str,
++    engine: str,
++    language: str,
++    target: str | None,
++    source: str,
++) -> EngineSelectionError:
++    return EngineSelectionError(
++        message,
++        code=code,
++        engine=engine,
++        language=language,
++        target_id=target,
++        source=source,
++    )
++
++
++def _normalize_language(value: str) -> str:
++    return value.strip().casefold().replace("_", "-")
++
++
++def _sha256_key(value: Any) -> str | None:
++    if not isinstance(value, str):
++        return None
++    key = value.strip().casefold().removeprefix("sha256:")
++    if len(key) != 64 or any(character not in "0123456789abcdef" for character in key):
++        return None
++    return key
++
++
++def _catalog_availability(catalog: Any) -> bool | None:
++    value = _catalog_field(catalog, "catalog_available")
++    if not isinstance(value, bool):
++        value = _catalog_field(catalog, "available")
++    return value if isinstance(value, bool) else None
++
++
++def _catalog_diagnostics(catalog: Any) -> tuple[str, ...]:
++    raw = _catalog_field(catalog, "diagnostics")
++    if not isinstance(raw, (tuple, list)):
++        return ()
++    return tuple(item for item in raw if isinstance(item, str))
++
++
++def _catalog_provenance(catalog: Any) -> dict[str, Any] | None:
++    fields = ("source", "provider", "preference", "revision", "version")
++    values: dict[str, Any] = {}
++    for name in fields:
++        value = _catalog_field(catalog, name)
++        if isinstance(value, Path):
++            value = value.as_posix()
++        if isinstance(value, (str, bool, int, float)):
++            values[name] = value
++    return values or None
++
++
++def _catalog_field(catalog: Any, name: str) -> Any:
++    if isinstance(catalog, Mapping):
++        return catalog.get(name)
++    return getattr(catalog, name, None)
++
++
++def inspect_pronunciation_stack(
++    binding: Mapping[str, Any], *, language: str
++) -> PronunciationStack:
++    """Inspect an engine-confirmed pronunciation stack for one profile binding."""
++    engine_value = binding.get("renderer")
++    if not isinstance(engine_value, str) or not engine_value.strip():
++        return PronunciationStack(
++            engine="unknown",
++            language=language,
++            target=None,
++            sources=(),
++            unresolved=True,
++            diagnostics=("Binding has no renderer engine id",),
++        )
++
++    try:
++        engine = normalize_engine_id(engine_value)
++    except (TypeError, ValueError) as exc:
++        return PronunciationStack(
++            engine=engine_value,
++            language=language,
++            target=None,
++            sources=(),
++            unresolved=True,
++            diagnostics=(str(exc),),
++        )
++    target_value = binding.get("target_id")
++    target = target_value if isinstance(target_value, str) else None
++    options = binding.get("options", {})
++    if not isinstance(options, Mapping):
++        return _unresolved_pronunciation_stack(
++            engine, language, target, "Binding options must be a mapping"
++        )
++
++    try:
++        adapter = get_adapter(engine)
++    except (
++        EngineError,
++        ImportError,
++        ProfileError,
++        RuntimeError,
++        TypeError,
++        ValueError,
++    ) as exc:
++        return _unresolved_pronunciation_stack(engine, language, target, str(exc))
++    reader = getattr(adapter, "pronunciation_stack", None)
++    if not callable(reader):
++        return _unresolved_pronunciation_stack(
++            engine,
++            language,
++            target,
++            "Engine does not expose pronunciation-stack inspection",
++        )
++
++    try:
++        report = reader(
++            language=language,
++            target_id=target or "unknown",
++            options=options,
++        )
++    except (
++        EngineError,
++        ImportError,
++        OSError,
++        RuntimeError,
++        TypeError,
++        ValueError,
++    ) as exc:
++        return _unresolved_pronunciation_stack(engine, language, target, str(exc))
++    if not isinstance(report, Mapping):
++        return _unresolved_pronunciation_stack(
++            engine,
++            language,
++            target,
++            "Engine returned an invalid pronunciation-stack report",
++        )
++    return _pronunciation_stack_from_report(engine, language, target, report)
++
++
++def _pronunciation_stack_from_report(
++    engine: str,
++    language: str,
++    target: str | None,
++    report: Mapping[str, Any],
++) -> PronunciationStack:
++    local_records, invalid_local_records = _stack_records(report, "local_g2lex")
++    named_records, invalid_named_records = _stack_records(report, "named_lexicons")
++    raw_precedence = report.get("precedence")
++    if isinstance(raw_precedence, Sequence) and not isinstance(
++        raw_precedence, (str, bytes)
++    ):
++        precedence = tuple(
++            item for item in raw_precedence if isinstance(item, str) and item.strip()
++        )
++        precedence_valid = len(precedence) == len(raw_precedence)
++        if not precedence_valid:
++            precedence = ()
++    else:
++        precedence = ()
++        precedence_valid = False
++    catalog_available = report.get("lexicon_catalog_available")
++    catalog_error = report.get("lexicon_catalog_error")
++    diagnostics: list[str] = []
++    if isinstance(report.get("diagnostics"), Sequence) and not isinstance(
++        report.get("diagnostics"), (str, bytes)
++    ):
++        diagnostics.extend(
++            item for item in report["diagnostics"] if isinstance(item, str)
++        )
++    if catalog_available is False and isinstance(catalog_error, str) and catalog_error:
++        diagnostics.append(catalog_error)
++    if not precedence_valid or not precedence:
++        diagnostics.append("Engine did not provide a complete pronunciation precedence")
++    if invalid_local_records or invalid_named_records:
++        diagnostics.append("Engine returned malformed pronunciation source records")
++
++    locals_by_index = {
++        index: _local_stack_source(record)
++        for index, record in enumerate(local_records, start=1)
++    }
++    named_by_selector = {
++        selector.casefold(): _named_stack_source(
++            record, catalog_available, catalog_error
++        )
++        for record in named_records
++        if (selector := record.get("selector")) and isinstance(selector, str)
++    }
++    sources: list[PronunciationStackSource] = []
++    source_unresolved = False
++    if precedence_valid and precedence:
++        for label in precedence:
++            folded = label.casefold()
++            local_index = _local_stack_index(label)
++            if local_index is not None:
++                source = locals_by_index.get(local_index)
++                if source is None:
++                    diagnostics.append(
++                        f"Precedence references missing local source: {label}"
++                    )
++                    source_unresolved = True
++                    continue
++                sources.append(source)
++                source_unresolved = source_unresolved or source.status == "unknown"
++                continue
++            named = named_by_selector.get(folded)
++            if named is not None:
++                sources.append(named)
++                source_unresolved = source_unresolved or named.status == "unknown"
++                continue
++            if folded == "request-local ipa spans":
++                sources.append(
++                    PronunciationStackSource(
++                        kind="request_local",
++                        status="conditional",
++                        selector=label,
++                        selected=False,
++                    )
++                )
++                continue
++            if "heteronym" in folded and ("rule" in folded or "context" in folded):
++                sources.append(
++                    PronunciationStackSource(
++                        kind="contextual_rules",
++                        status="conditional",
++                        selector=label,
++                    )
++                )
++                continue
++            fallback_name = _stack_fallback_name(report)
++            if "fallback" in folded or (
++                fallback_name and folded == fallback_name.casefold()
++            ):
++                sources.append(
++                    PronunciationStackSource(
++                        kind="fallback",
++                        status="available",
++                        selector=fallback_name or label,
++                        effective=True,
++                    )
++                )
++                continue
++            sources.append(
++                PronunciationStackSource(
++                    kind="engine",
++                    status="unknown",
++                    selector=label,
++                )
++            )
++            source_unresolved = True
++
++    fallback_names = _stack_fallback_names(report)
++    reported_target = report.get("target_id")
++    if (
++        target is None
++        and isinstance(reported_target, str)
++        and reported_target != "unknown"
++    ):
++        target = reported_target
++    unresolved = (
++        report.get("unresolved") is True
++        or catalog_available is False
++        or not precedence_valid
++        or not precedence
++        or invalid_local_records
++        or invalid_named_records
++        or source_unresolved
++    )
++    return PronunciationStack(
++        engine=engine,
++        language=language,
++        target=target,
++        sources=tuple(sources),
++        precedence=precedence,
++        fallback=fallback_names,
++        unresolved=unresolved,
++        diagnostics=tuple(dict.fromkeys(diagnostics)),
++    )
++
++
++def _unresolved_pronunciation_stack(
++    engine: str, language: str, target: str | None, diagnostic: str
++) -> PronunciationStack:
++    return PronunciationStack(
++        engine=engine,
++        language=language,
++        target=target,
++        sources=(),
++        unresolved=True,
++        diagnostics=(diagnostic,),
++    )
++
++
++def _stack_records(
++    report: Mapping[str, Any], key: str
++) -> tuple[tuple[Mapping[str, Any], ...], bool]:
++    value = report.get(key, ())
++    if not isinstance(value, Sequence) or isinstance(value, (str, bytes)):
++        return (), value is not None
++    records = tuple(item for item in value if isinstance(item, Mapping))
++    return records, len(records) != len(value)
++
++
++def _local_stack_source(record: Mapping[str, Any]) -> PronunciationStackSource:
++    status = _stack_text(record.get("status")) or "unknown"
++    effective = record.get("effective")
++    if not isinstance(effective, bool):
++        effective = (
++            True
++            if status == "valid"
++            else False
++            if status
++            in {
++                "missing",
++                "invalid",
++                "invalid-pin",
++                "changed",
++                "incompatible",
++            }
++            else None
++        )
++    error = record.get("error")
++    diagnostics = (error,) if isinstance(error, str) and error else ()
++    return PronunciationStackSource(
++        kind="local_g2lex",
++        status=status,
++        path=_stack_text(record.get("path")),
++        sha256=_stack_text(record.get("sha256"))
++        or _stack_text(record.get("current_sha256")),
++        logical_sha256=_stack_text(record.get("logical_sha256"))
++        or _stack_text(record.get("current_logical_sha256")),
++        selected=_stack_selected(record),
++        effective=effective,
++        diagnostics=diagnostics,
++    )
++
++
++def _named_stack_source(
++    record: Mapping[str, Any],
++    catalog_available: Any,
++    catalog_error: Any,
++) -> PronunciationStackSource:
++    selector = _stack_text(record.get("selector"))
++    available = record.get("available")
++    installed = record.get("installed")
++    model_support = record.get("model_support")
++    support = (
++        model_support.casefold() if isinstance(model_support, str) else model_support
++    )
++    if available is False:
++        status = "unknown" if catalog_available is False else "unavailable"
++    elif available is not True:
++        status = "unknown"
++    elif support in {False, "unsupported", "incompatible"}:
++        status = "incompatible"
++    elif installed is False:
++        status = "not-installed"
++    elif installed is True and support in {True, "supported", "compatible"}:
++        status = "available"
++    else:
++        status = "unknown"
++
++    effective = record.get("effective")
++    if not isinstance(effective, bool):
++        if status in {"unavailable", "incompatible"}:
++            effective = False
++        elif status == "available":
++            effective = True
++        else:
++            effective = None
++    diagnostics: list[str] = []
++    reason = record.get("compatibility_reason")
++    if isinstance(reason, str) and reason:
++        diagnostics.append(reason)
++    if (
++        status == "unknown"
++        and catalog_available is False
++        and isinstance(catalog_error, str)
++    ):
++        diagnostics.append(catalog_error)
++    return PronunciationStackSource(
++        kind="named_lexicon",
++        status=status,
++        selector=selector,
++        asset_id=_stack_text(record.get("asset_id")),
++        sha256=_stack_text(record.get("content_sha256"))
++        or _stack_text(record.get("sha256")),
++        logical_sha256=_stack_text(record.get("logical_sha256")),
++        selected=_stack_selected(record),
++        effective=effective,
++        diagnostics=tuple(diagnostics),
++    )
++
++
++def _local_stack_index(label: str) -> int | None:
++    prefix = "local g2lex file "
++    folded = label.casefold()
++    if folded == "local g2lex":
++        return 1
++    if not folded.startswith(prefix):
++        return None
++    try:
++        index = int(folded[len(prefix) :])
++    except ValueError:
++        return None
++    return index if index > 0 else None
++
++
++def _stack_selected(record: Mapping[str, Any]) -> bool:
++    selected = record.get("selected")
++    return selected if isinstance(selected, bool) else True
++
++
++def _stack_text(value: Any) -> str | None:
++    return value if isinstance(value, str) and value else None
++
++
++def _stack_fallback_name(report: Mapping[str, Any]) -> str | None:
++    value = report.get("g2p_fallback")
++    return value if isinstance(value, str) and value else None
++
++
++def _stack_fallback_names(report: Mapping[str, Any]) -> tuple[str, ...]:
++    value = report.get("fallback")
++    if isinstance(value, str) and value:
++        return (value,)
++    if isinstance(value, Sequence) and not isinstance(value, (str, bytes)):
++        return tuple(item for item in value if isinstance(item, str) and item)
++    fallback = _stack_fallback_name(report)
++    return (fallback,) if fallback is not None else ()
++
++
++__all__ = [
++    "discover_lexicons",
++    "inspect_g2lex_file",
++    "inspect_lexicon",
++    "inspect_pronunciation_stack",
++    "pin_g2lex_files",
++    "resolve_pronunciation_options",
++]
+diff --git a/voicerender/profile_roles.py b/voicerender/profile_roles.py
+index 978e633..eafbe93 100644
+--- a/voicerender/profile_roles.py
++++ b/voicerender/profile_roles.py
+@@ -2,7 +2,7 @@
+
+ from __future__ import annotations
+
+-from collections.abc import Mapping
++from collections.abc import Mapping, Sequence
+ from dataclasses import replace
+ from pathlib import Path
+ from typing import Any
+@@ -33,6 +33,9 @@ def set_profile_role(
+     voice_source: Mapping[str, Any] | None = None,
+     transcript: str | None = None,
+     options: Mapping[str, Any] | None = None,
++    lexicons: str | Sequence[str] | None = None,
++    g2lex_files: str | Path | Mapping[str, Any] | Sequence[Any] | None = None,
++    lexicon_data_policy: str | None = None,
+     offline: bool = False,
+     refresh: bool = False,
+     make_default: bool = False,
+@@ -52,6 +55,9 @@ def set_profile_role(
+         options=options,
+         offline=offline,
+         refresh=refresh,
++        lexicons=lexicons,
++        g2lex_files=g2lex_files,
++        lexicon_data_policy=lexicon_data_policy,
+     )
+     roles = dict(original.roles)
+     roles[role] = proposed.roles[role]
+diff --git a/voicerender/renderprofile.py b/voicerender/renderprofile.py
+index e9024a6..de7e22f 100644
+--- a/voicerender/renderprofile.py
++++ b/voicerender/renderprofile.py
+@@ -2,7 +2,7 @@
+
+ from __future__ import annotations
+
+-from collections.abc import Mapping
++from collections.abc import Mapping, Sequence
+ from dataclasses import replace
+ from pathlib import Path
+ from typing import Any
+@@ -29,6 +29,7 @@ from .engines.registry import (
+ )
+ from .engines.selection import EngineRequest
+ from .errors import EngineError, EngineSelectionError, ProfileError
++from .lexicons_api import resolve_pronunciation_options
+ from .voice_sources import (
+     VoiceSource,
+     managed_reference_context,
+@@ -62,6 +63,9 @@ def create_render_profile(
+     options: Mapping[str, Any] | None = None,
+     offline: bool = False,
+     refresh: bool = False,
++    lexicons: str | Sequence[str] | None = None,
++    g2lex_files: str | Path | Mapping[str, Any] | Sequence[Any] | None = None,
++    lexicon_data_policy: str | None = None,
+ ) -> RenderProfile:
+     """Discover a binding and seed a user-owned shared RenderProfile."""
+     if not role.strip():
+@@ -261,6 +265,15 @@ def create_render_profile(
+     elif normalized_source is not None:
+         profile_options["voice_source"] = normalized_source.as_mapping()
+
++    profile_options = resolve_pronunciation_options(
++        engine=engine,
++        language=language,
++        target=target_id,
++        options=profile_options,
++        lexicons=lexicons,
++        g2lex_files=g2lex_files,
++        lexicon_data_policy=lexicon_data_policy,
++    )
+     request = EngineRequest(
+         engine=engine,
+         target_id=target_id,

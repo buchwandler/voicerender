@@ -1,0 +1,59 @@
+{
+  "candidate_count": 2,
+  "candidates": [
+    {
+      "additions": 2920,
+      "deletions": 228,
+      "patch_file": "6fcffd34bac88776fae45b03564c3a3fe8c997be.patch",
+      "patch_sha256": "38c628b997797493f8b31f1b4ca7e933c8373e1f5ca0d26788fb2cf9b9ca30eb",
+      "paths": [
+        ".ledger/releaseledger/data/ledgers/main/events/events.jsonl",
+        ".ledger/releaseledger/data/ledgers/main/releases/v0.2.16/entries/entry-0002.md",
+        ".ledger/releaseledger/data/ledgers/main/releases/v0.2.16/release.md",
+        "README.md",
+        "docs/changelog.md",
+        "docs/index.md",
+        "docs/pronunciation.md",
+        "pyproject.toml",
+        "tests/test_kittensynth_engine.py",
+        "tests/test_kokoro_reference.py",
+        "tests/test_lexicons_api.py",
+        "tests/test_lexicons_cli.py",
+        "tests/test_preflight.py",
+        "tests/test_profile_roles.py",
+        "tests/test_pronunciation_integration.py",
+        "tests/test_renderprofile.py",
+        "voicerender/__init__.py",
+        "voicerender/cli.py",
+        "voicerender/engines/kittensynth.py",
+        "voicerender/engines/kokoro.py",
+        "voicerender/lexicons.py",
+        "voicerender/lexicons_api.py",
+        "voicerender/profile_roles.py",
+        "voicerender/renderprofile.py"
+      ],
+      "sha": "6fcffd34bac88776fae45b03564c3a3fe8c997be",
+      "short_sha": "6fcffd3",
+      "source_ref": "git:6fcffd34bac88776fae45b03564c3a3fe8c997be"
+    },
+    {
+      "additions": 3,
+      "deletions": 3,
+      "patch_file": "ade27bf929f20d21c3be5f1fba39b170274fba4d.patch",
+      "patch_sha256": "ca87d69a550d165b3934ab4e5b0a2d19333427c8a20ac312d3e81da9d9eadd12",
+      "paths": ["tests/test_lexicons_cli.py"],
+      "sha": "ade27bf929f20d21c3be5f1fba39b170274fba4d",
+      "short_sha": "ade27bf",
+      "source_ref": "git:ade27bf929f20d21c3be5f1fba39b170274fba4d"
+    }
+  ],
+  "git_base_ref": "8014abdb5223ec1a2f4ce7c76242c9c9aaace482",
+  "git_base_sha": "8014abdb5223ec1a2f4ce7c76242c9c9aaace482",
+  "git_head_ref": "ade27bf929f20d21c3be5f1fba39b170274fba4d",
+  "git_head_sha": "ade27bf929f20d21c3be5f1fba39b170274fba4d",
+  "git_object_format": "sha1",
+  "include_merges": "nontrivial",
+  "object_type": "git_evidence_manifest",
+  "release_version": "v0.2.17",
+  "schema_version": 1
+}

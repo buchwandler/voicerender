@@ -4,15 +4,15 @@ object_type: release_entry
 versioning:
   schema_version: 1
   revision: 1
-entry_id: entry-0002
-release_version: v0.2.16
+entry_id: entry-0001
+release_version: v0.2.17
 kind: added
 summary: Added a public pronunciation-source API for Kokoro and Kitten
 status: accepted
 audience: null
 scopes: []
 source_refs:
-  - tl:task-0067
+  - git:6fcffd34bac88776fae45b03564c3a3fe8c997be
 paths:
   - voicerender/lexicons_api.py
   - docs/pronunciation.md
@@ -22,7 +22,5 @@ sources: []
 contributors: []
 breaking: false
 internal: false
-order: 2
+order: 1
 ---
-
-Introduces typed discovery, local G2Lex inspection and content pinning, canonical profile-option resolution, and engine-confirmed pronunciation-stack reporting. Local files are accepted only when the selected native inspection explicitly confirms validity.
