@@ -363,14 +363,15 @@ def _install_fake_kittensynth(
     module = ModuleType("kittensynth")
     module.__version__ = "0.1.4"
     module.__file__ = "/fake/kittensynth/__init__.py"
-    module.REQUEST_API_VERSION = 2
+    module.REQUEST_API_VERSION = 3
     module.request_api_contract = lambda: {
-        "version": 2,
+        "version": 3,
         "supports_request_measurement": True,
         "measurement_entrypoint": "KittenVoice.measure_prepared",
         "measurement_metric": "model_tokens",
         "supports_linguistic_tokens": True,
         "supports_pronunciation_overrides": True,
+        "supports_say_as_characters": True,
         "supports_lexicons": True,
     }
     module.KittenVoice = FakeVoice
@@ -384,6 +385,7 @@ def _install_fake_kittensynth(
     module.PronunciationTrace = object
     module.LinguisticToken = lambda **kwargs: SimpleNamespace(**kwargs)
     module.PronunciationOverride = lambda **kwargs: SimpleNamespace(**kwargs)
+    module.SayAsSpan = object
     module.discover_lexicons = lambda **kwargs: ()
     module.inspect_g2lex_file = lambda path: {}
     module.discover_models = lambda **kwargs: (model,)

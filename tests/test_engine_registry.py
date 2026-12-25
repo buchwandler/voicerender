@@ -298,12 +298,13 @@ def _phonon_model() -> SimpleNamespace:
 
 def _kitten_contract(**overrides: object) -> dict[str, object]:
     contract: dict[str, object] = {
-        "version": 2,
+        "version": 3,
         "supports_request_measurement": True,
         "measurement_entrypoint": "KittenVoice.measure_prepared",
         "measurement_metric": "model_tokens",
         "supports_linguistic_tokens": True,
         "supports_pronunciation_overrides": True,
+        "supports_say_as_characters": True,
         "supports_lexicons": True,
     }
     contract.update(overrides)
@@ -353,7 +354,7 @@ def test_all_engine_probes_use_public_api_without_loading_models(
             "measurement_metric": "model_tokens",
         }
     elif engine == "kitten":
-        fake.REQUEST_API_VERSION = 2
+        fake.REQUEST_API_VERSION = 3
         fake.request_api_contract = _kitten_contract
     if engine == "qwen3":
         fake.request_api_contract = lambda: SimpleNamespace(
@@ -524,7 +525,7 @@ def test_kitten_probe_requires_measure_prepared(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     fake = _fake_package("kittensynth")
-    fake.REQUEST_API_VERSION = 2
+    fake.REQUEST_API_VERSION = 3
     fake.request_api_contract = _kitten_contract
     delattr(fake.KittenVoice, "measure_prepared")
     monkeypatch.setitem(sys.modules, "kittensynth", fake)
@@ -539,7 +540,7 @@ def test_kitten_probe_rejects_measurement_disabled_contract(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     fake = _fake_package("kittensynth")
-    fake.REQUEST_API_VERSION = 2
+    fake.REQUEST_API_VERSION = 3
     fake.request_api_contract = lambda: _kitten_contract(
         supports_request_measurement=False
     )
@@ -556,12 +557,30 @@ def test_kitten_probe_rejects_measurement_disabled_contract(
     )
 
 
+def test_kitten_probe_requires_character_spelling_contract(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fake = _fake_package("kittensynth")
+    fake.REQUEST_API_VERSION = 3
+    fake.request_api_contract = lambda: _kitten_contract(
+        supports_say_as_characters=False
+    )
+    monkeypatch.setitem(sys.modules, "kittensynth", fake)
+
+    probe = get_adapter("kitten").probe_api()
+
+    assert not probe.compatible
+    assert probe.status == "api_incompatible"
+    assert probe.failed_symbol == "supports_say_as_characters"
+    assert probe.details["supports_say_as_characters"] is False
+
+
 def test_kitten_probe_fails_closed_when_measurement_contract_raises(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     fake = _fake_package("kittensynth")
     calls = 0
-    fake.REQUEST_API_VERSION = 2
+    fake.REQUEST_API_VERSION = 3
 
     def request_api_contract() -> dict[str, object]:
         nonlocal calls
@@ -585,7 +604,7 @@ def test_kitten_probe_reports_measurement_stage_for_contract_error(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     fake = _fake_package("kittensynth")
-    fake.REQUEST_API_VERSION = 2
+    fake.REQUEST_API_VERSION = 3
 
     def request_api_contract() -> dict[str, object]:
         raise RuntimeError("contract unavailable")
@@ -609,7 +628,7 @@ def test_kitten_probe_requires_synthesis_measure_symbol(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     fake = _fake_package("kittensynth")
-    fake.REQUEST_API_VERSION = 2
+    fake.REQUEST_API_VERSION = 3
     fake.request_api_contract = _kitten_contract
     delattr(fake, "SynthesisMeasure")
     monkeypatch.setitem(sys.modules, "kittensynth", fake)
@@ -630,7 +649,7 @@ def test_kitten_probe_rejects_old_request_api_with_pronunciation_diagnostic(
 
     assert not probe.compatible
     assert probe.api_version == 1
-    assert probe.expected_api_version == 2
+    assert probe.expected_api_version == 3
     assert any("lexicon-aware G2P requires" in warning for warning in probe.warnings)
 
 
@@ -638,7 +657,7 @@ def test_kitten_probe_accepts_attribute_measurement_contract(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     fake = _fake_package("kittensynth")
-    fake.REQUEST_API_VERSION = 2
+    fake.REQUEST_API_VERSION = 3
     fake.request_api_contract = lambda: SimpleNamespace(**_kitten_contract())
     monkeypatch.setitem(sys.modules, "kittensynth", fake)
 

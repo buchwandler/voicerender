@@ -796,6 +796,38 @@ def test_say_as_control_lowers_to_typed_span_without_changing_text(
     assert "renderplan_controls" not in request.options
 
 
+def test_kitten_engine_accepts_character_spelling_controls(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    adapter = KittenSynthEngineAdapter()
+    monkeypatch.setitem(_ADAPTERS, "kitten", adapter)
+    monkeypatch.setattr(
+        "voicerender.renderplan_input.resolve_voice",
+        lambda _request: (
+            EngineSelection(
+                engine="kitten",
+                target_id="target-v1",
+                language="en-US",
+                voice="voice-a",
+            ),
+            (),
+        ),
+    )
+    text = "A R T"
+    item = _item(
+        text=text,
+        binding_extra={"renderer": "kitten"},
+        controls=(
+            SpeechControl(0, len(text), "say_as", {"interpret_as": "characters"}),
+        ),
+    )
+
+    request = speech_request_from_renderplan(item)
+
+    assert adapter.capabilities().say_as_interpretations == frozenset({"characters"})
+    assert request.say_as == (SayAsSpan(0, len(text), "characters"),)
+
+
 @pytest.mark.parametrize(
     "params",
     [

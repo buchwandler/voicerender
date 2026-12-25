@@ -66,6 +66,8 @@ def test_kitten_advertises_linguistic_support_without_hard_token_requirements() 
     assert capabilities.supports_lexicons
     assert capabilities.supports_linguistic_tokens is True
     assert capabilities.supports_pronunciation_overrides
+    assert capabilities.supports_say_as is True
+    assert capabilities.say_as_interpretations == frozenset({"characters"})
     assert capabilities.pronunciation_alphabets == frozenset({"ipa"})
     assert {
         "lexicons",
@@ -573,7 +575,7 @@ def test_synthesis_identity_uses_source_content_not_local_paths(
     module.runtime_identity = lambda: {  # type: ignore[attr-defined]
         "runtime": "kitten",
         "g2p_revision": "g2p-revision-1",
-        "request_api_version": 2,
+        "request_api_version": 3,
     }
     module.discover_lexicons = lambda **kwargs: discovery  # type: ignore[attr-defined]
     module.inspect_g2lex_file = lambda path: {  # type: ignore[attr-defined]

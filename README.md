@@ -65,7 +65,7 @@ The adapter supports named voices and model-quality selection and forwards Phono
 
 ### Kitten request measurement
 
-KittenSynth owns Kitten text tokenization. VoiceRender delegates to `KittenVoice.measure_prepared()` and does not re-tokenize Kitten text. Kitten provides exact `model_tokens` measurement for preflight; a hard maximum is only available when the engine/model declares one. An unknown maximum means capacity is unknown, not infinite. The `.[kitten]` extra requires KittenSynth `>=0.1.8,<0.2` and Kitteng2p `>=0.1.2,<0.2`; the Kitten request API probe rejects older contracts instead of silently dropping pronunciation inputs.
+KittenSynth owns Kitten text tokenization. VoiceRender delegates to `KittenVoice.measure_prepared()` and does not re-tokenize Kitten text. Kitten provides exact `model_tokens` measurement for preflight; a hard maximum is only available when the engine/model declares one. An unknown maximum means capacity is unknown, not infinite. The `.[kitten]` extra requires KittenSynth `>=0.1.9,<0.2` and Kitteng2p `>=0.2.0,<0.3`; the Kitten request API probe rejects older contracts instead of silently dropping pronunciation inputs.
 
 ### Kitten G2Lex selection and heteronyms
 
@@ -173,6 +173,8 @@ The serializer is bounded and JSON-safe: it limits cause depth, message and deta
 Kokoro uses PyKokoro's public `error_diagnostic` helper when available. The Kokoro extra requires PyKokoro `>=0.10.14,<0.11`, whose request contract exposes `say_as_characters_semantics_version >= 1`, and `AudioOutputPolicy.PRESERVE_SILENCE`. The runtime probe rejects installations missing either requirement during preflight or session initialization.
 
 VoiceRender forwards canonical `say_as` text and exact source offsets unchanged, including wrapper punctuation inside an authored span. It does not rewrite text or generate phonemes. PyKokoro owns character-name spelling and frontend projection. VoiceRender accepts `say_as=characters` only when the runtime probe proves semantic contract v1.
+
+KittenSynth accepts `say_as=characters` only when request API v3 declares character-spelling semantics. VoiceRender forwards the span and exact offsets; KittenSynth realizes ASCII letters and digits with English character names during both measurement and synthesis. Unsupported symbols and other `say_as` interpretations remain preflight errors.
 
 `PRESERVE_SILENCE` disables generic silence trimming while allowing configured short-sentence processing and target crops, AkinVox narration-context processing and target crops, and voice-level calibration. VoiceRender does not request raw inference output.
 

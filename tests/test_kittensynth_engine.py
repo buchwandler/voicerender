@@ -9,7 +9,12 @@ import numpy as np
 import pytest
 from renderplan import CapacityConstraint
 
-from voicerender.engines.base import EngineSelection, RequestMeasure, SpeechRequest
+from voicerender.engines.base import (
+    EngineSelection,
+    RequestMeasure,
+    SayAsSpan,
+    SpeechRequest,
+)
 from voicerender.engines.kittensynth import (
     KITTEN_PCM_RANGE_POLICY,
     KittenSynthEngineAdapter,
@@ -33,9 +38,11 @@ class _FakeVoice:
         self.synthesis_result = synthesis_result
         self.measure_calls: list[str] = []
         self.synthesize_calls: list[tuple[tuple[Any, ...], dict[str, Any]]] = []
+        self.measure_inputs: list[dict[str, Any]] = []
 
-    def measure_prepared(self, text: str) -> Any:
+    def measure_prepared(self, text: str, **kwargs: Any) -> Any:
         self.measure_calls.append(text)
+        self.measure_inputs.append(kwargs)
         if isinstance(self.measurement, Exception):
             raise self.measurement
         return self.measurement
@@ -60,6 +67,40 @@ def _session(
 
 def _request() -> SpeechRequest:
     return SpeechRequest(id="request-1", text="prepared speech", language="en-US")
+
+
+def test_say_as_is_forwarded_to_native_measurement_and_synthesis() -> None:
+    voice = _FakeVoice(
+        SimpleNamespace(token_count=15, max_tokens=512, fits=True),
+        _synthesis_result(np.asarray([0.0, 0.25], dtype=np.float32)),
+    )
+    request = SpeechRequest(
+        id="request-1",
+        text="A R T",
+        language="en-US",
+        say_as=(SayAsSpan(0, 5, "characters"),),
+    )
+
+    session = _session(voice)
+    session.measure(request)
+    session.synthesize(request)
+
+    measured_span = voice.measure_inputs[0]["say_as"][0]
+    synthesized_span = voice.synthesize_calls[0][1]["say_as"][0]
+    assert (measured_span.start, measured_span.end, measured_span.interpret_as) == (
+        0,
+        5,
+        "characters",
+    )
+    assert (
+        synthesized_span.start,
+        synthesized_span.end,
+        synthesized_span.interpret_as,
+    ) == (
+        0,
+        5,
+        "characters",
+    )
 
 
 _MISSING = object()

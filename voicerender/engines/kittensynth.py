@@ -62,7 +62,7 @@ KITTEN_OPTION_NAMES = frozenset(
         "heteronym_policy",
     }
 )
-KITTEN_REQUEST_API_VERSION = 2
+KITTEN_REQUEST_API_VERSION = 3
 
 KITTEN_PCM_RANGE_POLICY = PCM_RANGE_POLICY
 
@@ -79,7 +79,7 @@ class KittenSelectionError(ValueError):
 
 def _kitten_request_inputs(
     request: SpeechRequest, module: Any
-) -> tuple[tuple[Any, ...], tuple[Any, ...]]:
+) -> tuple[tuple[Any, ...], tuple[Any, ...], tuple[Any, ...]]:
     tokens = tuple(
         module.LinguisticToken(
             start=item.start,
@@ -117,7 +117,17 @@ def _kitten_request_inputs(
                 alphabet="ipa",
             )
         )
-    return tokens, tuple(overrides)
+    say_as = tuple(
+        module.SayAsSpan(
+            start=item.start,
+            end=item.end,
+            interpret_as=item.interpret_as,
+            format=item.format,
+            detail=item.detail,
+        )
+        for item in request.say_as
+    )
+    return tokens, tuple(overrides), say_as
 
 
 def _source_entries(value: Any) -> tuple[Any, ...]:
@@ -438,14 +448,16 @@ class KittenSynthEngineSession:
             )
         try:
             request_inputs: dict[str, Any] = {}
-            if request.tokens or request.pronunciation_overrides:
+            if request.tokens or request.pronunciation_overrides or request.say_as:
                 import kittensynth
 
-                tokens, overrides = _kitten_request_inputs(request, kittensynth)
+                tokens, overrides, say_as = _kitten_request_inputs(request, kittensynth)
                 if request.tokens:
                     request_inputs["tokens"] = tokens
                 if request.pronunciation_overrides:
                     request_inputs["pronunciation_overrides"] = overrides
+                if request.say_as:
+                    request_inputs["say_as"] = say_as
             measured = measure_method(request.text, **request_inputs)
         except EngineSynthesisError:
             raise
@@ -521,14 +533,16 @@ class KittenSynthEngineSession:
         speed = float(self._selection.options.get("speed", 1.0))
         try:
             request_inputs: dict[str, Any] = {}
-            if request.tokens or request.pronunciation_overrides:
+            if request.tokens or request.pronunciation_overrides or request.say_as:
                 import kittensynth
 
-                tokens, overrides = _kitten_request_inputs(request, kittensynth)
+                tokens, overrides, say_as = _kitten_request_inputs(request, kittensynth)
                 if request.tokens:
                     request_inputs["tokens"] = tokens
                 if request.pronunciation_overrides:
                     request_inputs["pronunciation_overrides"] = overrides
+                if request.say_as:
+                    request_inputs["say_as"] = say_as
             result = self._voice.synthesize_prepared(
                 request.text,
                 voice=request.voice or self._selection.voice or DEFAULT_KITTEN_VOICE,
@@ -595,6 +609,7 @@ class KittenSynthEngineAdapter:
                 "G2LexFileRef",
                 "LinguisticToken",
                 "PronunciationOverride",
+                "SayAsSpan",
                 "PronunciationTrace",
                 "discover_lexicons",
                 "inspect_g2lex_file",
@@ -664,6 +679,7 @@ class KittenSynthEngineAdapter:
         required_capabilities = (
             ("supports_request_measurement", "request_measurement_contract"),
             ("supports_linguistic_tokens", "pronunciation_capability_contract"),
+            ("supports_say_as_characters", "pronunciation_capability_contract"),
             ("supports_pronunciation_overrides", "pronunciation_capability_contract"),
             ("supports_lexicons", "pronunciation_capability_contract"),
         )
@@ -740,6 +756,8 @@ class KittenSynthEngineAdapter:
             supports_reference_voice=False,
             supports_speakers=False,
             supports_pronunciation_overrides=True,
+            supports_say_as=True,
+            say_as_interpretations=frozenset({"characters"}),
             pronunciation_alphabets=frozenset({"ipa"}),
             supports_linguistic_tokens=True,
             supports_whole_request_phonemes=False,
