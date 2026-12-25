@@ -1,0 +1,20 @@
+rows:
+  - sha: 0f24a912a0e893c0b4c709cbabf2592c4cce7c85
+    inspected: false
+    inspected_paths:
+      - README.md
+      - docs/index.md
+      - tests/test_document_contract.py
+      - tests/test_engine_registry.py
+      - tests/test_kittensynth_engine.py
+      - tests/test_kittensynth_pronunciation.py
+      - tests/test_preflight.py
+      - tests/test_renderplan_input.py
+      - voicerender/engines/kittensynth.py
+    observed_behavior: ""
+    public_impact: unknown
+    decision: needs_review
+    target_entry_key: null
+    target_entry_id: null
+    notes: ""
+    stale: false

@@ -1,0 +1,37 @@
+schema_version: 1
+object_type: commit_audit_sheet
+versioning:
+  schema_version: 1
+  revision: 1
+release_version: v0.2.18
+git_base_ref: v0.2.17
+git_base_sha: 622d5815c8bdbdd9eb54c4639d8c2402f568c69d
+git_head_ref: HEAD
+git_head_sha: 0f24a912a0e893c0b4c709cbabf2592c4cce7c85
+git_range: 622d5815c8bdbdd9eb54c4639d8c2402f568c69d..0f24a912a0e893c0b4c709cbabf2592c4cce7c85
+commit_count: 1
+rows:
+  - sha: 0f24a912a0e893c0b4c709cbabf2592c4cce7c85
+    source_ref: git:0f24a912a0e893c0b4c709cbabf2592c4cce7c85
+    short_sha: 0f24a91
+    changed_paths:
+      - README.md
+      - docs/index.md
+      - tests/test_document_contract.py
+      - tests/test_engine_registry.py
+      - tests/test_kittensynth_engine.py
+      - tests/test_kittensynth_pronunciation.py
+      - tests/test_preflight.py
+      - tests/test_renderplan_input.py
+      - voicerender/engines/kittensynth.py
+    stats:
+      files_changed: 9
+      insertions: 143
+      deletions: 25
+    inspected: false
+    inspected_paths: []
+    observed_behavior: ""
+    public_impact: unknown
+    decision: needs_review
+    stale: false
+    evidence_subject: "feat: support for say as for kittensynth"

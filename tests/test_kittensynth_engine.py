@@ -69,7 +69,12 @@ def _request() -> SpeechRequest:
     return SpeechRequest(id="request-1", text="prepared speech", language="en-US")
 
 
-def test_say_as_is_forwarded_to_native_measurement_and_synthesis() -> None:
+def test_say_as_is_forwarded_to_native_measurement_and_synthesis(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    module = ModuleType("kittensynth")
+    module.SayAsSpan = SimpleNamespace
+    monkeypatch.setitem(sys.modules, "kittensynth", module)
     voice = _FakeVoice(
         SimpleNamespace(token_count=15, max_tokens=512, fits=True),
         _synthesis_result(np.asarray([0.0, 0.25], dtype=np.float32)),

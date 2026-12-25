@@ -1,0 +1,33 @@
+schema: releaseledger.entry-batch.v1
+operation: create
+schema_version: 1
+object_type: release_entry_batch
+release_version: v0.2.18
+git_base_ref: 622d5815c8bdbdd9eb54c4639d8c2402f568c69d
+git_base_sha: 622d5815c8bdbdd9eb54c4639d8c2402f568c69d
+git_head_ref: 0f24a912a0e893c0b4c709cbabf2592c4cce7c85
+git_head_sha: 0f24a912a0e893c0b4c709cbabf2592c4cce7c85
+git_object_format: sha1
+include_merges: nontrivial
+entries:
+  - kind: added
+    summary: ""
+    status: draft
+    source_refs:
+      - git:0f24a912a0e893c0b4c709cbabf2592c4cce7c85
+    paths:
+      - README.md
+      - docs/index.md
+      - tests/test_document_contract.py
+      - tests/test_engine_registry.py
+      - tests/test_kittensynth_engine.py
+      - tests/test_kittensynth_pronunciation.py
+      - tests/test_preflight.py
+      - tests/test_renderplan_input.py
+      - voicerender/engines/kittensynth.py
+    sources:
+      - git:0f24a912a0e893c0b4c709cbabf2592c4cce7c85
+    prs: []
+    issues: []
+    contributors:
+      - "@holgern"

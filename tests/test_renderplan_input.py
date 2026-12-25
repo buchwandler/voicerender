@@ -800,6 +800,7 @@ def test_kitten_engine_accepts_character_spelling_controls(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     adapter = KittenSynthEngineAdapter()
+    monkeypatch.setattr(adapter, "probe_api", _Adapter().probe_api)
     monkeypatch.setitem(_ADAPTERS, "kitten", adapter)
     monkeypatch.setattr(
         "voicerender.renderplan_input.resolve_voice",
