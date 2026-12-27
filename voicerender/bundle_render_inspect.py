@@ -10,7 +10,11 @@ from typing import Any, Literal
 
 from renderplan import RenderPlan, SpeechArtifact, SpeechItem, load_manifest
 
-from .audio_artifacts import AUDIO_ARTIFACT_POLICY_ID
+from .audio_artifacts import (
+    AUDIO_ARTIFACT_POLICY_ID,
+    RenderAudioInventory,
+    inspect_render_artifacts,
+)
 from .book import (
     RECHECK_PREFLIGHT_FILENAME,
     BookRenderError,
@@ -18,6 +22,7 @@ from .book import (
 )
 from .bundle_contract import BundleKind, load_bundle_identity
 from .document import _resolve_document_request
+from .errors import ArtifactError
 from .renderplan_input import EmphasisPolicy
 from .renderplan_render import (
     RENDER_DIAGNOSTICS_FILENAME,
@@ -128,6 +133,103 @@ class BundleRenderInspection:
             "replacement_safe": self.replacement_safe,
             "occurrences": [item.to_dict() for item in self.occurrences],
         }
+
+
+def inspect_bundle_audio_artifacts(
+    bundle: str | Path,
+    *,
+    variant: str,
+    chapters: str = "all",
+    speech: str = "all",
+    renderplan_root: str | Path | None = None,
+    output_root: str | Path | None = None,
+) -> tuple[BundleRenderArtifactInventory, ...]:
+    """Inventory manifest-owned render WAVs for a selection of bundle chapters."""
+    identity = load_bundle_identity(bundle)
+    if identity.kind == "book":
+        request = _resolve_request(
+            identity.root,
+            variant=variant,
+            chapter_selector=chapters,
+            speech_selector=speech,
+            renderplan_root=renderplan_root,
+            output_root=output_root,
+            cache_dir=None,
+            force=False,
+            reset_stale_output=False,
+            fail_fast=False,
+            emphasis_policy=EmphasisPolicy.REJECT,
+            inspect_output=True,
+        )
+        return tuple(
+            BundleRenderArtifactInventory(
+                chapter.entry.id,
+                chapter.plan,
+                chapter.output_dir,
+                _selected_render_inventory(
+                    chapter.plan, chapter.output_dir, chapter.entry.id, chapter.speech_numbers
+                ),
+            )
+            for chapter in request._loaded_chapters
+        )
+    if chapters.strip().casefold() != "all":
+        raise BookRenderError(
+            "--chapters must be 'all' for a document bundle",
+            code="selection.invalid",
+        )
+    request = _resolve_document_request(
+        identity.root,
+        variant=variant,
+        speech=speech,
+        renderplan_root=renderplan_root,
+        output_root=output_root,
+        cache_dir=None,
+        force=False,
+        reset_stale_output=False,
+        emphasis_policy=EmphasisPolicy.REJECT,
+    )
+    return (
+        BundleRenderArtifactInventory(
+            request.document_id,
+            request.plan,
+            request.output_dir,
+            _selected_render_inventory(
+                request.plan, request.output_dir, request.document_id, request.speech_numbers
+            ),
+        ),
+    )
+@dataclass(frozen=True, slots=True)
+class BundleRenderArtifactInventory:
+    """Owner inventory paired with the RenderPlan and output root used to verify it."""
+
+    chapter_id: str
+    render_plan: RenderPlan
+    output_dir: Path
+    inventory: RenderAudioInventory
+
+
+
+def _selected_render_inventory(
+    plan: RenderPlan,
+    output_dir: Path,
+    scope: str,
+    selected_numbers: frozenset[int] | None,
+) -> RenderAudioInventory:
+    inventory = inspect_render_artifacts(plan, output_dir, scope=scope)
+    if selected_numbers is None:
+        return inventory
+    selected_ids = {
+        f"{item.number}:{item.segment_id or item.computed_id()}"
+        for item in plan.speech
+        if item.number in selected_numbers
+    }
+    return RenderAudioInventory(
+        inventory.owner_root,
+        inventory.render_plan_id,
+        inventory.manifest_revision,
+        tuple(item for item in inventory.artifacts if item.artifact_id in selected_ids),
+    )
+
 
 
 def inspect_bundle_render(
@@ -364,6 +466,13 @@ def _inspect_plan_output(
             )
         artifacts[key] = artifact
 
+    try:
+        retention_availability = {
+            item.artifact_id: item.availability
+            for item in inspect_render_artifacts(plan, output_dir, scope=chapter_id).artifacts
+        }
+    except ArtifactError:
+        retention_availability = {}
     found: list[RenderOccurrenceInspection] = []
     for item in selected_items:
         segment_id = item.segment_id or item.computed_id()
@@ -388,7 +497,14 @@ def _inspect_plan_output(
                 detail = "WAV artifact fails manifest integrity verification"
             else:
                 state = "missing"
-                detail = "manifest artifact WAV is absent"
+                availability = retention_availability.get(f"{item.number}:{segment_id}")
+                detail = (
+                    "manifest artifact WAV was intentionally pruned by retention"
+                    if availability == "pruned"
+                    else "manifest artifact WAV has a pending prune intent"
+                    if availability == "prune_pending"
+                    else "manifest artifact WAV is absent"
+                )
         found.append(
             RenderOccurrenceInspection(
                 chapter_id,

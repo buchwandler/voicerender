@@ -11,6 +11,15 @@ from renderplan import (
     SpeechItem,
 )
 
+from .audio_artifacts import (
+    AUDIO_ARTIFACT_POLICY_ID,
+    RenderAudioArtifact,
+    RenderAudioInventory,
+    RenderPruneOutcome,
+    RenderPruneResult,
+    inspect_render_artifacts,
+    prune_render_artifacts,
+)
 from .book import (
     BookRenderError,
     BookRenderRequest,
@@ -27,8 +36,10 @@ from .bundle_batch import (
 from .bundle_contract import BundleContractError
 from .bundle_inspect import BundleInspectResult, inspect_bundle
 from .bundle_render_inspect import (
+    BundleRenderArtifactInventory,
     BundleRenderInspection,
     RenderOccurrenceInspection,
+    inspect_bundle_audio_artifacts,
     inspect_bundle_render,
 )
 from .bundle_roles import (
@@ -217,6 +228,7 @@ except PackageNotFoundError:
     __version__ = "0+unknown"
 
 __all__ = [
+    "AUDIO_ARTIFACT_POLICY_ID",
     "ArtifactError",
     "BookRenderError",
     "BookRenderRequest",
@@ -225,6 +237,7 @@ __all__ = [
     "BundleBatchRenderSummary",
     "BundleContractError",
     "BundleInspectResult",
+    "BundleRenderArtifactInventory",
     "BundleRenderInspection",
     "BundleRenderResult",
     "BundleRequiredRole",
@@ -281,6 +294,8 @@ __all__ = [
     "PronunciationSpan",
     "PronunciationStack",
     "PronunciationStackSource",
+    "RenderAudioArtifact",
+    "RenderAudioInventory",
     "RenderEstimate",
     "RenderEvent",
     "RenderEventCallback",
@@ -294,6 +309,8 @@ __all__ = [
     "RenderProfile",
     "RenderProfileFragment",
     "RenderProgress",
+    "RenderPruneOutcome",
+    "RenderPruneResult",
     "RenderResult",
     "RenderScope",
     "RenderedOccurrence",
@@ -339,11 +356,13 @@ __all__ = [
     "estimate_render_document",
     "estimate_renderplan",
     "inspect_bundle",
+    "inspect_bundle_audio_artifacts",
     "inspect_bundle_render",
     "inspect_bundle_roles",
     "inspect_g2lex_file",
     "inspect_lexicon",
     "inspect_pronunciation_stack",
+    "inspect_render_artifacts",
     "inspect_voice",
     "install_model",
     "list_bundle_variants",
@@ -364,6 +383,7 @@ __all__ = [
     "parse_voice_selector",
     "pin_g2lex_files",
     "preflight_render_plan",
+    "prune_render_artifacts",
     "refresh_render_profile",
     "remove_model",
     "remove_profile_role",

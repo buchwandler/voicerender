@@ -25,7 +25,10 @@ from voicerender import cli
 from voicerender.audio_artifacts import AUDIO_ARTIFACT_POLICY_ID
 from voicerender.bundle_contract import BundleContractError
 from voicerender.bundle_inspect import inspect_bundle
-from voicerender.bundle_render_inspect import inspect_bundle_render
+from voicerender.bundle_render_inspect import (
+    inspect_bundle_audio_artifacts,
+    inspect_bundle_render,
+)
 from voicerender.bundle_roles import BundleRolesError
 from voicerender.storage import atomic_wav
 from voicerender.variants import list_bundle_variants
@@ -475,6 +478,17 @@ def test_bundle_render_inspection_is_selection_aware_and_read_only(
 
     inspected = inspect_bundle_render(root, variant=variant, output_root=output_root)
 
+    owner_inventories = inspect_bundle_audio_artifacts(
+        root, variant=variant, output_root=output_root
+    )
+    assert len(owner_inventories) == 1
+    assert owner_inventories[0].chapter_id == "document-0001"
+    assert owner_inventories[0].render_plan.plan_id == plan.plan_id
+    assert owner_inventories[0].inventory.artifacts[0].availability == "available"
+    unselected_speech = inspect_bundle_audio_artifacts(
+        root, variant=variant, output_root=output_root, speech="2"
+    )
+    assert not unselected_speech[0].inventory.artifacts
     assert inspected.state == "partial"
     assert [item.state for item in inspected.selected_occurrences] == [
         "reusable",

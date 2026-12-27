@@ -2332,3 +2332,165 @@ def test_default_session_pool_bounds_clones_and_preserves_plan_order(
         *("evicted" for _ in range(len(voices) - 1)),
         "render_complete",
     ]
+
+
+
+def test_owned_render_artifacts_prune_idempotently_and_preserve_unselected_audio(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    import voicerender.audio_artifacts as retention
+
+    adapter = _install(monkeypatch)
+    plan = _plan("one", "two")
+    report = _report(adapter, plan, tmp_path)
+    output = tmp_path / "retention"
+    rendered = render_renderplan(
+        plan,
+        preflight=report,
+        output_dir=output,
+        cache_dir=tmp_path / "retention-cache",
+    )
+    assert not rendered.failed
+    inventory = retention.inspect_render_artifacts(plan, output, scope="variant/chapter")
+    assert inventory.manifest_revision is not None
+    assert [item.availability for item in inventory.artifacts] == ["available", "available"]
+    first, second = inventory.artifacts
+
+    with pytest.raises(ArtifactError, match="manifest changed"):
+        retention.prune_render_artifacts(
+            plan,
+            output,
+            [first.artifact_id],
+            expected_manifest_revision="sha256:" + "0" * 64,
+            policy="final",
+            authorizing_final_receipt="sha256:" + "a" * 64,
+            scope="variant/chapter",
+        )
+    assert (output / first.relative_path).is_file()
+
+    result = retention.prune_render_artifacts(
+        plan,
+        output,
+        [first.artifact_id],
+        expected_manifest_revision=inventory.manifest_revision,
+        policy="final",
+        authorizing_final_receipt="sha256:" + "a" * 64,
+        scope="variant/chapter",
+    )
+    assert result.outcomes[0].status == "removed"
+    assert result.bytes_unlinked == first.size_bytes
+    assert not (output / first.relative_path).exists()
+    assert (output / second.relative_path).is_file()
+    pruned = retention.inspect_render_artifacts(plan, output, scope="variant/chapter")
+    assert [item.availability for item in pruned.artifacts] == ["pruned", "available"]
+    (output / second.relative_path).unlink()
+    missing = retention.inspect_render_artifacts(plan, output, scope="variant/chapter")
+    assert [item.availability for item in missing.artifacts] == ["pruned", "missing"]
+
+    repeated = retention.prune_render_artifacts(
+        plan,
+        output,
+        [first.artifact_id],
+        expected_manifest_revision=inventory.manifest_revision,
+        policy="final",
+        authorizing_final_receipt="sha256:" + "a" * 64,
+        scope="variant/chapter",
+    )
+    assert repeated.outcomes[0].status == "already_pruned"
+    assert repeated.bytes_unlinked == 0
+    synthesized_before_restore = list(adapter.synthesized_texts)
+    restored = render_renderplan(
+        plan,
+        preflight=report,
+        output_dir=output,
+        cache_dir=tmp_path / "retention-cache",
+    )
+    assert not restored.failed
+    assert adapter.synthesized_texts == synthesized_before_restore
+    assert [
+        item.availability
+        for item in retention.inspect_render_artifacts(plan, output).artifacts
+    ] == ["available", "available"]
+
+
+def test_owned_render_artifacts_protect_hardlinks_and_changed_files(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    import voicerender.audio_artifacts as retention
+
+    adapter = _install(monkeypatch)
+    plan = _plan("linked", "changed", "symlink")
+    report = _report(adapter, plan, tmp_path)
+    output = tmp_path / "retention-protected"
+    render_renderplan(plan, preflight=report, output_dir=output, cache_dir=tmp_path / "retention-cache")
+    inventory = retention.inspect_render_artifacts(plan, output)
+    first, second, third = inventory.artifacts
+    external = tmp_path / "external.wav"
+    external.hardlink_to(output / first.relative_path)
+    changed_path = output / second.relative_path
+    changed_path.write_bytes(b"not the registered audio")
+    symlink_path = output / third.relative_path
+    symlink_path.unlink()
+    symlink_path.symlink_to(external)
+
+
+    result = retention.prune_render_artifacts(
+        plan,
+        output,
+        [first.artifact_id, second.artifact_id, third.artifact_id],
+        expected_manifest_revision=inventory.manifest_revision,
+        policy="final",
+        authorizing_final_receipt="receipt-verified-by-readio",
+        scope="variant/chapter",
+    )
+    assert [item.status for item in result.outcomes] == ["protected", "protected", "protected"]
+    assert external.is_file()
+    assert symlink_path.is_symlink()
+    assert changed_path.is_file()
+
+
+def test_owned_render_prune_recovers_interruption_after_unlink(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    import voicerender.audio_artifacts as retention
+
+    adapter = _install(monkeypatch)
+    plan = _plan("recover")
+    report = _report(adapter, plan, tmp_path)
+    output = tmp_path / "retention-recovery"
+    render_renderplan(plan, preflight=report, output_dir=output, cache_dir=tmp_path / "retention-cache")
+    inventory = retention.inspect_render_artifacts(plan, output)
+    artifact = inventory.artifacts[0]
+    original_write = retention._write_state
+
+    def fail_after_unlink(root: Path, state: dict[str, Any]) -> None:
+        if any(record.get("status") == "pruned" for record in state["records"]):
+            raise OSError("injected state commit interruption")
+        original_write(root, state)
+
+    monkeypatch.setattr(retention, "_write_state", fail_after_unlink)
+    with pytest.raises(OSError, match="injected state commit interruption"):
+        retention.prune_render_artifacts(
+            plan,
+            output,
+            [artifact.artifact_id],
+            expected_manifest_revision=inventory.manifest_revision,
+            policy="final",
+            authorizing_final_receipt="receipt-verified-by-readio",
+            scope="variant/chapter",
+        )
+    assert not (output / artifact.relative_path).exists()
+
+    monkeypatch.setattr(retention, "_write_state", original_write)
+    recovered = retention.prune_render_artifacts(
+        plan,
+        output,
+        [artifact.artifact_id],
+        expected_manifest_revision=inventory.manifest_revision,
+        policy="final",
+        authorizing_final_receipt="receipt-verified-by-readio",
+        scope="variant/chapter",
+    )
+    assert recovered.outcomes[0].status == "already_pruned"
+    assert recovered.bytes_unlinked == 0
+    assert retention.inspect_render_artifacts(plan, output).artifacts[0].availability == "pruned"
