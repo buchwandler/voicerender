@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import shutil
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -2334,6 +2335,46 @@ def test_default_session_pool_bounds_clones_and_preserves_plan_order(
     ]
 
 
+def test_owned_render_prune_fails_closed_without_safe_unlink(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    import voicerender.audio_artifacts as retention
+
+    adapter = _install(monkeypatch)
+    plan = _plan("unsupported")
+    report = _report(adapter, plan, tmp_path)
+    output = tmp_path / "retention-unsupported"
+    render_renderplan(
+        plan, preflight=report, output_dir=output, cache_dir=tmp_path / "cache"
+    )
+    inventory = retention.inspect_render_artifacts(plan, output)
+    artifact = inventory.artifacts[0]
+    monkeypatch.setattr(retention.os, "supports_dir_fd", set())
+    result = retention.prune_render_artifacts(
+        plan,
+        output,
+        [artifact.artifact_id],
+        expected_manifest_revision=inventory.manifest_revision,
+        policy="final",
+        authorizing_final_receipt="receipt-verified-by-readio",
+        scope="variant/chapter",
+    )
+    assert result.outcomes[0].status == "failed"
+    assert "safe directory-relative unlink is not supported" in (
+        result.outcomes[0].detail or ""
+    )
+    assert (output / artifact.relative_path).is_file()
+
+
+requires_safe_unlink = pytest.mark.skipif(
+    not hasattr(os, "O_NOFOLLOW")
+    or not hasattr(os, "O_DIRECTORY")
+    or not {os.open, os.stat, os.unlink}.issubset(os.supports_dir_fd),
+    reason="safe directory-relative unlink is not supported on this platform",
+)
+
+
+@requires_safe_unlink
 def test_owned_render_artifacts_prune_idempotently_and_preserve_unselected_audio(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -2417,6 +2458,7 @@ def test_owned_render_artifacts_prune_idempotently_and_preserve_unselected_audio
     ] == ["available", "available"]
 
 
+@requires_safe_unlink
 def test_owned_render_artifacts_protect_hardlinks_and_changed_files(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -2461,6 +2503,7 @@ def test_owned_render_artifacts_protect_hardlinks_and_changed_files(
     assert changed_path.is_file()
 
 
+@requires_safe_unlink
 def test_owned_render_prune_recovers_interruption_after_unlink(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
