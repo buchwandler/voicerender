@@ -167,7 +167,10 @@ def inspect_bundle_audio_artifacts(
                 chapter.plan,
                 chapter.output_dir,
                 _selected_render_inventory(
-                    chapter.plan, chapter.output_dir, chapter.entry.id, chapter.speech_numbers
+                    chapter.plan,
+                    chapter.output_dir,
+                    chapter.entry.id,
+                    chapter.speech_numbers,
                 ),
             )
             for chapter in request._loaded_chapters
@@ -194,10 +197,15 @@ def inspect_bundle_audio_artifacts(
             request.plan,
             request.output_dir,
             _selected_render_inventory(
-                request.plan, request.output_dir, request.document_id, request.speech_numbers
+                request.plan,
+                request.output_dir,
+                request.document_id,
+                request.speech_numbers,
             ),
         ),
     )
+
+
 @dataclass(frozen=True, slots=True)
 class BundleRenderArtifactInventory:
     """Owner inventory paired with the RenderPlan and output root used to verify it."""
@@ -206,7 +214,6 @@ class BundleRenderArtifactInventory:
     render_plan: RenderPlan
     output_dir: Path
     inventory: RenderAudioInventory
-
 
 
 def _selected_render_inventory(
@@ -229,7 +236,6 @@ def _selected_render_inventory(
         inventory.manifest_revision,
         tuple(item for item in inventory.artifacts if item.artifact_id in selected_ids),
     )
-
 
 
 def inspect_bundle_render(
@@ -469,7 +475,9 @@ def _inspect_plan_output(
     try:
         retention_availability = {
             item.artifact_id: item.availability
-            for item in inspect_render_artifacts(plan, output_dir, scope=chapter_id).artifacts
+            for item in inspect_render_artifacts(
+                plan, output_dir, scope=chapter_id
+            ).artifacts
         }
     except ArtifactError:
         retention_availability = {}

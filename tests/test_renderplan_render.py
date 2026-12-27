@@ -2334,7 +2334,6 @@ def test_default_session_pool_bounds_clones_and_preserves_plan_order(
     ]
 
 
-
 def test_owned_render_artifacts_prune_idempotently_and_preserve_unselected_audio(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -2351,9 +2350,14 @@ def test_owned_render_artifacts_prune_idempotently_and_preserve_unselected_audio
         cache_dir=tmp_path / "retention-cache",
     )
     assert not rendered.failed
-    inventory = retention.inspect_render_artifacts(plan, output, scope="variant/chapter")
+    inventory = retention.inspect_render_artifacts(
+        plan, output, scope="variant/chapter"
+    )
     assert inventory.manifest_revision is not None
-    assert [item.availability for item in inventory.artifacts] == ["available", "available"]
+    assert [item.availability for item in inventory.artifacts] == [
+        "available",
+        "available",
+    ]
     first, second = inventory.artifacts
 
     with pytest.raises(ArtifactError, match="manifest changed"):
@@ -2422,7 +2426,12 @@ def test_owned_render_artifacts_protect_hardlinks_and_changed_files(
     plan = _plan("linked", "changed", "symlink")
     report = _report(adapter, plan, tmp_path)
     output = tmp_path / "retention-protected"
-    render_renderplan(plan, preflight=report, output_dir=output, cache_dir=tmp_path / "retention-cache")
+    render_renderplan(
+        plan,
+        preflight=report,
+        output_dir=output,
+        cache_dir=tmp_path / "retention-cache",
+    )
     inventory = retention.inspect_render_artifacts(plan, output)
     first, second, third = inventory.artifacts
     external = tmp_path / "external.wav"
@@ -2433,7 +2442,6 @@ def test_owned_render_artifacts_protect_hardlinks_and_changed_files(
     symlink_path.unlink()
     symlink_path.symlink_to(external)
 
-
     result = retention.prune_render_artifacts(
         plan,
         output,
@@ -2443,7 +2451,11 @@ def test_owned_render_artifacts_protect_hardlinks_and_changed_files(
         authorizing_final_receipt="receipt-verified-by-readio",
         scope="variant/chapter",
     )
-    assert [item.status for item in result.outcomes] == ["protected", "protected", "protected"]
+    assert [item.status for item in result.outcomes] == [
+        "protected",
+        "protected",
+        "protected",
+    ]
     assert external.is_file()
     assert symlink_path.is_symlink()
     assert changed_path.is_file()
@@ -2458,7 +2470,12 @@ def test_owned_render_prune_recovers_interruption_after_unlink(
     plan = _plan("recover")
     report = _report(adapter, plan, tmp_path)
     output = tmp_path / "retention-recovery"
-    render_renderplan(plan, preflight=report, output_dir=output, cache_dir=tmp_path / "retention-cache")
+    render_renderplan(
+        plan,
+        preflight=report,
+        output_dir=output,
+        cache_dir=tmp_path / "retention-cache",
+    )
     inventory = retention.inspect_render_artifacts(plan, output)
     artifact = inventory.artifacts[0]
     original_write = retention._write_state
@@ -2493,4 +2510,7 @@ def test_owned_render_prune_recovers_interruption_after_unlink(
     )
     assert recovered.outcomes[0].status == "already_pruned"
     assert recovered.bytes_unlinked == 0
-    assert retention.inspect_render_artifacts(plan, output).artifacts[0].availability == "pruned"
+    assert (
+        retention.inspect_render_artifacts(plan, output).artifacts[0].availability
+        == "pruned"
+    )

@@ -1,0 +1,21 @@
+rows:
+  - sha: 30c0735b2036e0f0a3b0c74d6b846996a66560da
+    inspected: true
+    inspected_paths:
+      - .ledger/releaseledger/data/ledgers/main/events/events.jsonl
+      - .ledger/releaseledger/data/ledgers/main/releases/v0.2.18/entries/entry-0002.md
+      - .ledger/releaseledger/data/ledgers/main/releases/v0.2.18/release.md
+      - docs/changelog.md
+      - tests/test_bundle_inspect.py
+      - tests/test_renderplan_render.py
+      - uv.lock
+      - voicerender/__init__.py
+      - voicerender/audio_artifacts.py
+      - voicerender/bundle_render_inspect.py
+    observed_behavior: "Adds render audio artifact inventory and guarded pruning, including manifest checks and retention outcomes."
+    public_impact: public
+    decision: accepted
+    target_entry_key: null
+    target_entry_id: entry-0001
+    notes: ""
+    stale: false

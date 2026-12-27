@@ -1,0 +1,35 @@
+{
+  "candidate_count": 1,
+  "candidates": [
+    {
+      "additions": 4742,
+      "deletions": 8,
+      "patch_file": "30c0735b2036e0f0a3b0c74d6b846996a66560da.patch",
+      "patch_sha256": "49baa7632f63e8da57dccabce8439f02fda450d56cc219037eb2d9ac8ff2e2be",
+      "paths": [
+        ".ledger/releaseledger/data/ledgers/main/events/events.jsonl",
+        ".ledger/releaseledger/data/ledgers/main/releases/v0.2.18/entries/entry-0002.md",
+        ".ledger/releaseledger/data/ledgers/main/releases/v0.2.18/release.md",
+        "docs/changelog.md",
+        "tests/test_bundle_inspect.py",
+        "tests/test_renderplan_render.py",
+        "uv.lock",
+        "voicerender/__init__.py",
+        "voicerender/audio_artifacts.py",
+        "voicerender/bundle_render_inspect.py"
+      ],
+      "sha": "30c0735b2036e0f0a3b0c74d6b846996a66560da",
+      "short_sha": "30c0735",
+      "source_ref": "git:30c0735b2036e0f0a3b0c74d6b846996a66560da"
+    }
+  ],
+  "git_base_ref": "1e44c090e045ed66545b2e9336a61cefcf4a9bf9",
+  "git_base_sha": "1e44c090e045ed66545b2e9336a61cefcf4a9bf9",
+  "git_head_ref": "30c0735b2036e0f0a3b0c74d6b846996a66560da",
+  "git_head_sha": "30c0735b2036e0f0a3b0c74d6b846996a66560da",
+  "git_object_format": "sha1",
+  "include_merges": "nontrivial",
+  "object_type": "git_evidence_manifest",
+  "release_version": "v0.2.19",
+  "schema_version": 1
+}

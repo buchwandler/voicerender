@@ -1,0 +1,34 @@
+schema: releaseledger.entry-batch.v1
+operation: create
+schema_version: 1
+object_type: release_entry_batch
+release_version: v0.2.19
+git_base_ref: 1e44c090e045ed66545b2e9336a61cefcf4a9bf9
+git_base_sha: 1e44c090e045ed66545b2e9336a61cefcf4a9bf9
+git_head_ref: 30c0735b2036e0f0a3b0c74d6b846996a66560da
+git_head_sha: 30c0735b2036e0f0a3b0c74d6b846996a66560da
+git_object_format: sha1
+include_merges: nontrivial
+entries:
+  - kind: added
+    summary: ""
+    status: draft
+    source_refs:
+      - git:30c0735b2036e0f0a3b0c74d6b846996a66560da
+    paths:
+      - .ledger/releaseledger/data/ledgers/main/events/events.jsonl
+      - .ledger/releaseledger/data/ledgers/main/releases/v0.2.18/entries/entry-0002.md
+      - .ledger/releaseledger/data/ledgers/main/releases/v0.2.18/release.md
+      - docs/changelog.md
+      - tests/test_bundle_inspect.py
+      - tests/test_renderplan_render.py
+      - uv.lock
+      - voicerender/__init__.py
+      - voicerender/audio_artifacts.py
+      - voicerender/bundle_render_inspect.py
+    sources:
+      - git:30c0735b2036e0f0a3b0c74d6b846996a66560da
+    prs: []
+    issues: []
+    contributors:
+      - "@holgern"

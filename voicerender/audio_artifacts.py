@@ -22,7 +22,9 @@ AUDIO_ARTIFACT_POLICY_ID = "voicerender.preserve-silence.v3"
 RETENTION_FILENAME = "voicerender-retention.json"
 RETENTION_SCHEMA = "voicerender.audio-retention.v1"
 
-ArtifactAvailability = Literal["available", "pruned", "missing", "invalid", "prune_pending"]
+ArtifactAvailability = Literal[
+    "available", "pruned", "missing", "invalid", "prune_pending"
+]
 PruneStatus = Literal["removed", "already_pruned", "protected", "missing", "failed"]
 RetentionPolicy = Literal["final"]
 
@@ -116,7 +118,9 @@ def _load_plan(value: RenderPlan | str | Path) -> RenderPlan:
     try:
         return load_plan(Path(value).expanduser())
     except (OSError, ValueError, TypeError) as exc:
-        raise ArtifactError(f"Cannot load RenderPlan for audio inventory: {exc}") from exc
+        raise ArtifactError(
+            f"Cannot load RenderPlan for audio inventory: {exc}"
+        ) from exc
 
 
 def _safe_root(value: str | Path) -> Path:
@@ -127,9 +131,13 @@ def _safe_root(value: str | Path) -> Path:
         try:
             info = current.lstat()
         except OSError as exc:
-            raise ArtifactError(f"Render output root is unavailable: {current}: {exc}") from exc
+            raise ArtifactError(
+                f"Render output root is unavailable: {current}: {exc}"
+            ) from exc
         if stat.S_ISLNK(info.st_mode) or not stat.S_ISDIR(info.st_mode):
-            raise ArtifactError(f"Render output root contains an unsafe directory: {current}")
+            raise ArtifactError(
+                f"Render output root contains an unsafe directory: {current}"
+            )
     return root
 
 
@@ -146,7 +154,9 @@ def _safe_relative_path(value: str) -> tuple[str, ...]:
         or PureWindowsPath(value).drive
         or any(part in {"", ".", ".."} for part in value.split("/"))
     ):
-        raise ArtifactError("Registered VoiceRender WAV path is not a safe relative path")
+        raise ArtifactError(
+            "Registered VoiceRender WAV path is not a safe relative path"
+        )
     return PurePosixPath(value).parts
 
 
@@ -176,11 +186,17 @@ def _load_state(root: Path) -> dict[str, Any]:
     except FileNotFoundError:
         return {"schema": RETENTION_SCHEMA, "records": []}
     except OSError as exc:
-        raise ArtifactError(f"Cannot inspect VoiceRender retention state: {exc}") from exc
+        raise ArtifactError(
+            f"Cannot inspect VoiceRender retention state: {exc}"
+        ) from exc
     if not stat.S_ISREG(info.st_mode):
-        raise ArtifactError("VoiceRender retention state must be a regular non-symlink file")
+        raise ArtifactError(
+            "VoiceRender retention state must be a regular non-symlink file"
+        )
     try:
-        payload = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=_unique_object)
+        payload = json.loads(
+            path.read_text(encoding="utf-8"), object_pairs_hook=_unique_object
+        )
     except (OSError, UnicodeDecodeError, ValueError) as exc:
         raise ArtifactError(f"VoiceRender retention state is invalid: {exc}") from exc
     if (
@@ -199,7 +215,10 @@ def _load_state(root: Path) -> dict[str, Any]:
             or not isinstance(digest, str)
             or not digest.startswith("sha256:")
             or len(digest.removeprefix("sha256:")) != 64
-            or any(character not in "0123456789abcdef" for character in digest.removeprefix("sha256:"))
+            or any(
+                character not in "0123456789abcdef"
+                for character in digest.removeprefix("sha256:")
+            )
             or type(record.get("size_bytes")) is not int
             or record["size_bytes"] < 0
             or not isinstance(record.get("role"), str)
@@ -213,7 +232,9 @@ def _load_state(root: Path) -> dict[str, Any]:
             or not isinstance(record.get("operation_id"), str)
             or not isinstance(record.get("created_at"), str)
         ):
-            raise ArtifactError("VoiceRender retention state contains an invalid operation record")
+            raise ArtifactError(
+                "VoiceRender retention state contains an invalid operation record"
+            )
         _safe_relative_path(record["path"])
     return payload
 
@@ -264,14 +285,17 @@ def inspect_render_artifacts(
         raise ArtifactError("VoiceRender manifest belongs to a different RenderPlan")
     state = _load_state(root)
     plan_items = {
-        (item.number, item.segment_id or item.computed_id()): item for item in plan.speech
+        (item.number, item.segment_id or item.computed_id()): item
+        for item in plan.speech
     }
     artifacts: list[RenderAudioArtifact] = []
     for entry in manifest.speech:
         key = (entry.segment_number, entry.segment_id)
         item = plan_items.get(key)
         if item is None or item.wav != entry.wav:
-            raise ArtifactError("VoiceRender manifest artifact does not match the RenderPlan")
+            raise ArtifactError(
+                "VoiceRender manifest artifact does not match the RenderPlan"
+            )
         parts = _safe_relative_path(entry.wav)
         path = root.joinpath(*parts)
         artifact_id = _artifact_id(entry.segment_number, entry.segment_id)
@@ -280,14 +304,20 @@ def inspect_render_artifacts(
         except FileNotFoundError:
             info = None
         except OSError as exc:
-            raise ArtifactError(f"Cannot inspect registered WAV {entry.wav}: {exc}") from exc
+            raise ArtifactError(
+                f"Cannot inspect registered WAV {entry.wav}: {exc}"
+            ) from exc
         expected = {
             "sha256": entry.sha256.removeprefix("sha256:"),
             "frames": entry.frames,
             "sample_rate": entry.sample_rate,
             "channels": entry.channels,
         }
-        if info is not None and stat.S_ISREG(info.st_mode) and verified_wav(path, expected):
+        if (
+            info is not None
+            and stat.S_ISREG(info.st_mode)
+            and verified_wav(path, expected)
+        ):
             availability: ArtifactAvailability = "available"
             size_bytes: int | None = info.st_size
         elif info is not None:
@@ -295,9 +325,17 @@ def inspect_render_artifacts(
             size_bytes = info.st_size if stat.S_ISREG(info.st_mode) else None
         else:
             record = _latest_record(state, artifact_id, entry.sha256, plan_id)
-            if record is not None and record.get("status") == "pruned" and record.get("path") == entry.wav:
+            if (
+                record is not None
+                and record.get("status") == "pruned"
+                and record.get("path") == entry.wav
+            ):
                 availability = "pruned"
-            elif record is not None and record.get("status") == "pending" and record.get("path") == entry.wav:
+            elif (
+                record is not None
+                and record.get("status") == "pending"
+                and record.get("path") == entry.wav
+            ):
                 availability = "prune_pending"
             else:
                 availability = "missing"
@@ -319,10 +357,14 @@ def inspect_render_artifacts(
 
 def _safe_parent_fd(root: Path, parts: tuple[str, ...]) -> tuple[int, str]:
     if not hasattr(os, "O_NOFOLLOW") or not hasattr(os, "O_DIRECTORY"):
-        raise OSError("safe directory-relative unlink is not supported on this platform")
+        raise OSError(
+            "safe directory-relative unlink is not supported on this platform"
+        )
     required = {os.open, os.stat, os.unlink}
     if not required.issubset(os.supports_dir_fd):
-        raise OSError("safe directory-relative unlink is not supported on this platform")
+        raise OSError(
+            "safe directory-relative unlink is not supported on this platform"
+        )
     flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
     descriptor = os.open(root, flags)
     try:
@@ -369,7 +411,9 @@ def _read_owned_wav(root: Path, path: str) -> tuple[int, int, str]:
         os.close(parent_fd)
 
 
-def _unlink_owned_wav(root: Path, path: str, expected_sha256: str, expected_size: int) -> int:
+def _unlink_owned_wav(
+    root: Path, path: str, expected_sha256: str, expected_size: int
+) -> int:
     parts = _safe_relative_path(path)
     parent_fd, name = _safe_parent_fd(root, parts)
     try:
@@ -418,16 +462,20 @@ def _unlink_owned_wav(root: Path, path: str, expected_sha256: str, expected_size
 
 def _record_matches(record: dict[str, Any], artifact: Any) -> bool:
     return (
-        record.get("artifact_id") == _artifact_id(artifact.segment_number, artifact.segment_id)
+        record.get("artifact_id")
+        == _artifact_id(artifact.segment_number, artifact.segment_id)
         and record.get("sha256") == artifact.sha256
         and record.get("path") == artifact.wav
     )
 
 
-def _reconcile_pending(state: dict[str, Any], manifest: Any, root: Path) -> tuple[str, ...]:
+def _reconcile_pending(
+    state: dict[str, Any], manifest: Any, root: Path
+) -> tuple[str, ...]:
     warnings: list[str] = []
     artifacts = {
-        _artifact_id(item.segment_number, item.segment_id): item for item in manifest.speech
+        _artifact_id(item.segment_number, item.segment_id): item
+        for item in manifest.speech
     }
     changed = False
     for record in state["records"]:
@@ -442,7 +490,9 @@ def _reconcile_pending(state: dict[str, Any], manifest: Any, root: Path) -> tupl
             record["status"] = "protected"
             record["detail"] = "pending record no longer matches the current manifest"
             changed = True
-            warnings.append(f"{record.get('artifact_id')}: pending prune no longer matches the manifest")
+            warnings.append(
+                f"{record.get('artifact_id')}: pending prune no longer matches the manifest"
+            )
             continue
         try:
             size, _links, digest = _read_owned_wav(root, artifact.wav)
@@ -453,13 +503,19 @@ def _reconcile_pending(state: dict[str, Any], manifest: Any, root: Path) -> tupl
             changed = True
             continue
         except (_ProtectedArtifact, OSError) as exc:
-            warnings.append(f"{record.get('artifact_id')}: pending prune protected: {exc}")
+            warnings.append(
+                f"{record.get('artifact_id')}: pending prune protected: {exc}"
+            )
             continue
-        if size != record.get("size_bytes") or digest != record.get("sha256", "").removeprefix("sha256:"):
+        if size != record.get("size_bytes") or digest != record.get(
+            "sha256", ""
+        ).removeprefix("sha256:"):
             record["status"] = "protected"
             record["detail"] = "file changed while a prune was pending"
             changed = True
-            warnings.append(f"{record.get('artifact_id')}: changed file protected during recovery")
+            warnings.append(
+                f"{record.get('artifact_id')}: changed file protected during recovery"
+            )
     if changed:
         _write_state(root, state)
     return tuple(warnings)
@@ -480,9 +536,14 @@ def prune_render_artifacts(
     """Prune explicit manifest-owned WAVs under the render lock and a revision guard."""
     if policy != "final":
         raise ValueError("VoiceRender pruning requires policy 'final'")
-    if not isinstance(authorizing_final_receipt, str) or not authorizing_final_receipt.strip():
+    if (
+        not isinstance(authorizing_final_receipt, str)
+        or not authorizing_final_receipt.strip()
+    ):
         raise ValueError("a verified final receipt identity is required to prune audio")
-    if not isinstance(expected_manifest_revision, str) or not expected_manifest_revision.startswith("sha256:"):
+    if not isinstance(
+        expected_manifest_revision, str
+    ) or not expected_manifest_revision.startswith("sha256:"):
         raise ValueError("expected_manifest_revision must be a sha256 identity")
     if len(set(artifact_ids)) != len(artifact_ids):
         raise ValueError("artifact_ids must not contain duplicates")
@@ -491,25 +552,36 @@ def prune_render_artifacts(
     with exclusive_render_lock(root):
         manifest, revision = _manifest(root, plan)
         if manifest is None or revision is None:
-            raise ArtifactError("VoiceRender manifest is unavailable; refusing to prune")
+            raise ArtifactError(
+                "VoiceRender manifest is unavailable; refusing to prune"
+            )
         if revision != expected_manifest_revision:
             raise ArtifactError("VoiceRender manifest changed after cleanup planning")
         if manifest.render_plan_id != (plan.plan_id or plan.computed_id()):
-            raise ArtifactError("VoiceRender manifest belongs to a different RenderPlan")
+            raise ArtifactError(
+                "VoiceRender manifest belongs to a different RenderPlan"
+            )
         state = _load_state(root)
         warnings = list(_reconcile_pending(state, manifest, root))
         current = {
-            _artifact_id(item.segment_number, item.segment_id): item for item in manifest.speech
+            _artifact_id(item.segment_number, item.segment_id): item
+            for item in manifest.speech
         }
         outcomes: list[RenderPruneOutcome] = []
         for artifact_id in artifact_ids:
             artifact = current.get(artifact_id)
             if artifact is None:
                 outcomes.append(
-                    RenderPruneOutcome(artifact_id, "protected", detail="artifact is not in the current manifest")
+                    RenderPruneOutcome(
+                        artifact_id,
+                        "protected",
+                        detail="artifact is not in the current manifest",
+                    )
                 )
                 continue
-            prior = _latest_record(state, artifact_id, artifact.sha256, manifest.render_plan_id)
+            prior = _latest_record(
+                state, artifact_id, artifact.sha256, manifest.render_plan_id
+            )
             if prior is not None and prior.get("status") == "pruned":
                 try:
                     (root / artifact.wav).lstat()
@@ -517,18 +589,30 @@ def prune_render_artifacts(
                     outcomes.append(RenderPruneOutcome(artifact_id, "already_pruned"))
                     continue
                 except OSError as exc:
-                    outcomes.append(RenderPruneOutcome(artifact_id, "failed", detail=str(exc)))
+                    outcomes.append(
+                        RenderPruneOutcome(artifact_id, "failed", detail=str(exc))
+                    )
                     continue
             try:
                 size, links, digest = _read_owned_wav(root, artifact.wav)
             except FileNotFoundError:
-                outcomes.append(RenderPruneOutcome(artifact_id, "missing", detail="no valid prune intent authorizes absence"))
+                outcomes.append(
+                    RenderPruneOutcome(
+                        artifact_id,
+                        "missing",
+                        detail="no valid prune intent authorizes absence",
+                    )
+                )
                 continue
             except _ProtectedArtifact as exc:
-                outcomes.append(RenderPruneOutcome(artifact_id, "protected", detail=str(exc)))
+                outcomes.append(
+                    RenderPruneOutcome(artifact_id, "protected", detail=str(exc))
+                )
                 continue
             except OSError as exc:
-                outcomes.append(RenderPruneOutcome(artifact_id, "failed", detail=str(exc)))
+                outcomes.append(
+                    RenderPruneOutcome(artifact_id, "failed", detail=str(exc))
+                )
                 continue
             expected_sha = artifact.sha256.removeprefix("sha256:")
             if links != 1:
@@ -557,12 +641,17 @@ def prune_render_artifacts(
                     )
                 )
                 continue
-            record = prior if prior is not None and prior.get("status") == "pending" else None
+            record = (
+                prior
+                if prior is not None and prior.get("status") == "pending"
+                else None
+            )
             if record is None:
                 plan_item = next(
                     item
                     for item in plan.speech
-                    if _artifact_id(item.number, item.segment_id or item.computed_id()) == artifact_id
+                    if _artifact_id(item.number, item.segment_id or item.computed_id())
+                    == artifact_id
                 )
                 record = {
                     "artifact_id": artifact_id,
@@ -594,14 +683,22 @@ def prune_render_artifacts(
                 record["status"] = "protected"
                 record["detail"] = str(exc)
                 _write_state(root, state)
-                outcomes.append(RenderPruneOutcome(artifact_id, "protected", detail=str(exc)))
+                outcomes.append(
+                    RenderPruneOutcome(artifact_id, "protected", detail=str(exc))
+                )
                 continue
             except OSError as exc:
-                outcomes.append(RenderPruneOutcome(artifact_id, "failed", detail=str(exc)))
+                outcomes.append(
+                    RenderPruneOutcome(artifact_id, "failed", detail=str(exc))
+                )
                 continue
             record["status"] = "pruned"
             record["bytes_unlinked"] = removed
             record["pruned_at"] = datetime.now(timezone.utc).isoformat()
             _write_state(root, state)
-            outcomes.append(RenderPruneOutcome(artifact_id, "removed", bytes_unlinked=removed))
-    return RenderPruneResult(root, expected_manifest_revision, tuple(outcomes), tuple(warnings))
+            outcomes.append(
+                RenderPruneOutcome(artifact_id, "removed", bytes_unlinked=removed)
+            )
+    return RenderPruneResult(
+        root, expected_manifest_revision, tuple(outcomes), tuple(warnings)
+    )

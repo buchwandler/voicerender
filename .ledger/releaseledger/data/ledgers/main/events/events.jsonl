@@ -136,3 +136,10 @@
 {"data":{"entry_ids":["entry-0001"],"synced_audit_rows":1},"event":"entry.batch_added","event_id":"event-0136","record_revisions":{"commit_audit_sheet":3,"entry:v0.2.18/entry-0001":1,"release:v0.2.18":3},"release_version":"v0.2.18","schema_version":2}
 {"data":{"released_at":"2026-12-25"},"event":"release.finalized","event_id":"event-0137","record_revisions":{"release:v0.2.17":4},"release_version":"v0.2.17","schema_version":2}
 {"data":{"kind":"added","status":"accepted"},"entry_id":"entry-0002","event":"entry.added","event_id":"event-0138","record_revisions":{"entry:v0.2.18/entry-0002":1,"release:v0.2.18":4},"release_version":"v0.2.18","schema_version":2}
+{"data":{"affected_audit_rows":[],"detach_audit":false,"force_accepted":true,"reason":"Move artifact inventory to the release after v0.2.18"},"entry_id":"entry-0002","event":"entry.deleted","event_id":"event-0139","record_revisions":{"entry:v0.2.18/entry-0002":1,"release:v0.2.18":5},"release_version":"v0.2.18","schema_version":2}
+{"data":{"released_at":"2026-12-25"},"event":"release.finalized","event_id":"event-0140","record_revisions":{"release:v0.2.18":6},"release_version":"v0.2.18","schema_version":2}
+{"data":{"status":"planned"},"event":"release.created","event_id":"event-0141","record_revisions":{"release:v0.2.19":1},"release_version":"v0.2.19","schema_version":2}
+{"data":{"fields":["git_base_ref","git_base_sha","git_commit_count","git_head_ref","git_head_sha","git_range"]},"event":"release.updated","event_id":"event-0142","record_revisions":{"release:v0.2.19":2},"release_version":"v0.2.19","schema_version":2}
+{"data":{"row_count":1},"event":"audit.created","event_id":"event-0143","record_revisions":{"commit_audit_sheet":1},"release_version":"v0.2.19","schema_version":2}
+{"data":{"kind":"added","status":"accepted"},"entry_id":"entry-0001","event":"entry.added","event_id":"event-0144","record_revisions":{"entry:v0.2.19/entry-0001":1,"release:v0.2.19":3},"release_version":"v0.2.19","schema_version":2}
+{"data":{"updated_rows":1},"event":"audit.updated","event_id":"event-0145","record_revisions":{"commit_audit_sheet":2},"release_version":"v0.2.19","schema_version":2}
