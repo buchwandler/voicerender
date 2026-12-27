@@ -180,7 +180,7 @@ def inspect_bundle_audio_artifacts(
             "--chapters must be 'all' for a document bundle",
             code="selection.invalid",
         )
-    request = _resolve_document_request(
+    document_request = _resolve_document_request(
         identity.root,
         variant=variant,
         speech=speech,
@@ -193,14 +193,14 @@ def inspect_bundle_audio_artifacts(
     )
     return (
         BundleRenderArtifactInventory(
-            request.document_id,
-            request.plan,
-            request.output_dir,
+            document_request.document_id,
+            document_request.plan,
+            document_request.output_dir,
             _selected_render_inventory(
-                request.plan,
-                request.output_dir,
-                request.document_id,
-                request.speech_numbers,
+                document_request.plan,
+                document_request.output_dir,
+                document_request.document_id,
+                document_request.speech_numbers,
             ),
         ),
     )

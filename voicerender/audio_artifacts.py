@@ -258,7 +258,8 @@ def _write_state(root: Path, state: dict[str, Any]) -> None:
 def _latest_record(
     state: dict[str, Any], artifact_id: str, sha256: str, render_plan_id: str
 ) -> dict[str, Any] | None:
-    for record in reversed(state["records"]):
+    records: list[dict[str, Any]] = state["records"]
+    for record in records[::-1]:
         if (
             record.get("artifact_id") == artifact_id
             and record.get("sha256") == sha256
