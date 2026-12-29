@@ -81,11 +81,15 @@ def test_piper_public_api(monkeypatch):
 
 def test_pocket_api_v2_rejects_reference_audio():
     reference = Path("reference.wav")
-    binding = VoiceBinding(engine="pocket", target_id="english", reference_audio=reference)
+    binding = VoiceBinding(
+        engine="pocket", target_id="english", reference_audio=reference
+    )
     adapter = PocketAdapter()
 
     assert adapter.capabilities.supports_reference_audio is False
-    with pytest.raises(ProfileError, match="API v2 does not support reference-audio voices"):
+    with pytest.raises(
+        ProfileError, match="API v2 does not support reference-audio voices"
+    ):
         adapter.validate(binding)
 
 

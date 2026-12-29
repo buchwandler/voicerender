@@ -1,0 +1,36 @@
+schema: releaseledger.entry-batch.v1
+operation: create
+schema_version: 1
+object_type: release_entry_batch
+release_version: v0.2.20
+git_base_ref: 12d8d8d26342575bc302659d11f811d8d4927ad8
+git_base_sha: 12d8d8d26342575bc302659d11f811d8d4927ad8
+git_head_ref: 246174cb4e2811c3dafc4bdf74fca55198a04389
+git_head_sha: 246174cb4e2811c3dafc4bdf74fca55198a04389
+git_object_format: sha1
+include_merges: nontrivial
+entries:
+  - kind: changed
+    summary: "Changed PocketSynth integration for API v2, which requires predefined voices and no longer supports reference audio"
+    breaking: true
+    status: accepted
+    source_refs:
+      - git:246174cb4e2811c3dafc4bdf74fca55198a04389
+    paths:
+      - README.md
+      - docs/index.md
+      - docs/renderprofile.md
+      - pyproject.toml
+      - tests/test_backends.py
+      - tests/test_engine_registry.py
+      - tests/test_pocketsynth_api.py
+      - tests/test_pocketsynth_managed.py
+      - voicerender/engines/pocket.py
+      - voicerender/engines/pocketsynth.py
+      - voicerender/engines/registry.py
+    sources:
+      - git:246174cb4e2811c3dafc4bdf74fca55198a04389
+    prs: []
+    issues: []
+    contributors:
+      - "@holgern"

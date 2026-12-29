@@ -1,0 +1,55 @@
+schema_version: 1
+object_type: commit_audit_sheet
+versioning:
+  schema_version: 1
+  revision: 3
+release_version: v0.2.20
+git_base_ref: v0.2.19
+git_base_sha: 12d8d8d26342575bc302659d11f811d8d4927ad8
+git_head_ref: HEAD
+git_head_sha: 246174cb4e2811c3dafc4bdf74fca55198a04389
+git_range: 12d8d8d26342575bc302659d11f811d8d4927ad8..246174cb4e2811c3dafc4bdf74fca55198a04389
+commit_count: 1
+rows:
+  - sha: 246174cb4e2811c3dafc4bdf74fca55198a04389
+    source_ref: git:246174cb4e2811c3dafc4bdf74fca55198a04389
+    short_sha: 246174c
+    changed_paths:
+      - README.md
+      - docs/index.md
+      - docs/renderprofile.md
+      - pyproject.toml
+      - tests/test_backends.py
+      - tests/test_engine_registry.py
+      - tests/test_pocketsynth_api.py
+      - tests/test_pocketsynth_managed.py
+      - voicerender/engines/pocket.py
+      - voicerender/engines/pocketsynth.py
+      - voicerender/engines/registry.py
+    stats:
+      files_changed: 11
+      insertions: 229
+      deletions: 107
+    inspected: true
+    inspected_paths:
+      - README.md
+      - docs/index.md
+      - docs/renderprofile.md
+      - pyproject.toml
+      - tests/test_backends.py
+      - tests/test_engine_registry.py
+      - tests/test_pocketsynth_api.py
+      - tests/test_pocketsynth_managed.py
+      - voicerender/engines/pocket.py
+      - voicerender/engines/pocketsynth.py
+      - voicerender/engines/registry.py
+    observed_behavior:
+      PocketSynth requires API v2 and predefined bundle voices; reference
+      and managed reference voices are rejected, and the optional dependency minimum
+      is raised.
+    public_impact: public
+    decision: accepted
+    stale: false
+    evidence_subject: "feat: adapt to pocketsynth v2"
+    target_entry_id: entry-0001
+    notes: ""

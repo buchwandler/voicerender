@@ -43,7 +43,9 @@ class PocketAdapter:
         if unknown:
             raise ProfileError(f"Unsupported Pocket options: {sorted(unknown)}")
         if binding.reference_audio:
-            raise ProfileError("PocketSynth API v2 does not support reference-audio voices")
+            raise ProfileError(
+                "PocketSynth API v2 does not support reference-audio voices"
+            )
         if not binding.voice:
             raise ProfileError("Pocket requires a predefined voice")
         if binding.speaker is not None:
@@ -65,7 +67,7 @@ class PocketAdapter:
             manager = pocketsynth.BundleAssetManager(
                 cache_dir=opts.get("cache_dir"),
                 catalog_path=opts.get("catalog_path"),
-                offline=bool(opts.get("offline", False))
+                offline=bool(opts.get("offline", False)),
             )
             bundle = manager.resolve_bundle(
                 binding.target_id, precision=opts.get("precision", "int8")
@@ -73,7 +75,7 @@ class PocketAdapter:
             runtime = pocketsynth.PocketRuntime.from_resolved(
                 bundle,
                 cache_dir=opts.get("cache_dir"),
-                offline=bool(opts.get("offline", False))
+                offline=bool(opts.get("offline", False)),
             )
             generation_args = {
                 key: opts[key]

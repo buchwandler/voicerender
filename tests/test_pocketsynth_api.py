@@ -44,7 +44,9 @@ def _fake_pocketsynth(api_version: int) -> ModuleType:
     module.SynthesisResult = type("SynthesisResult", (), {})
     module.GenerationConfig = lambda **kwargs: SimpleNamespace(**kwargs)
     module.VoiceLevelConfig = type("VoiceLevelConfig", (), {})
-    module.SynthesisInputTooLongError = type("SynthesisInputTooLongError", (Exception,), {})
+    module.SynthesisInputTooLongError = type(
+        "SynthesisInputTooLongError", (Exception,), {}
+    )
     module.BundleAssetManager = BundleAssetManager
     module.PreparedVoice = type("PreparedVoice", (), {})
     module.RequestMeasure = type("RequestMeasure", (), {})

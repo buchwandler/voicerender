@@ -1,0 +1,611 @@
+ README.md                          |   2 +-
+ docs/index.md                      |   2 +-
+ docs/renderprofile.md              |  15 +---
+ pyproject.toml                     |   2 +-
+ tests/test_backends.py             |  64 +++--------------
+ tests/test_engine_registry.py      |  21 +++++-
+ tests/test_pocketsynth_api.py      | 143 +++++++++++++++++++++++++++++++++++++
+ tests/test_pocketsynth_managed.py  |   8 +--
+ voicerender/engines/pocket.py      |  19 ++---
+ voicerender/engines/pocketsynth.py |  58 +++++++++------
+ voicerender/engines/registry.py    |   2 +-
+ 11 files changed, 229 insertions(+), 107 deletions(-)
+
+diff --git a/README.md b/README.md
+index f732e05..a1f421c 100644
+--- a/README.md
++++ b/README.md
+@@ -272,7 +272,7 @@ voicerender runtime reset
+
+ ## Reference voices
+
+-Kokoro, PocketSynth, SoproSynth, and ChatterboxSynth accept pinned `voice_source` bindings. A local `kind="reference"` source stores an absolute path and computed SHA-256: it is usable in a local profile but is machine-specific, and changed or missing bytes fail validation instead of being silently repinned. A VoiceFolio `kind="managed_reference"` source adds resolver, source revision, repository, and path pins so another machine can resolve the same asset.
++Kokoro, SoproSynth, and ChatterboxSynth accept pinned `voice_source` bindings. PocketSynth API v2 supports only bundle-declared predefined voices. A local `kind="reference"` source stores an absolute path and computed SHA-256: it is usable in a local profile but is machine-specific, and changed or missing bytes fail validation instead of being silently repinned. A VoiceFolio `kind="managed_reference"` source adds resolver, source revision, repository, and path pins so another machine can resolve the same asset.
+
+ Create a local Inno voice or use a portable VoiceFolio reference for AkinVox. A local `kind="reference"` pins an absolute path and SHA-256, so it is machine-specific. A managed `kind="managed_reference"` pins the VoiceFolio ref, source digest, source format, revision, repository, and path without storing a cache path.
+
+diff --git a/docs/index.md b/docs/index.md
+index 679c512..10515e7 100644
+--- a/docs/index.md
++++ b/docs/index.md
+@@ -70,7 +70,7 @@ RenderPlan `say_as` controls lower to typed request-local `SayAsSpan` values. Ko
+
+ VoiceRender's Kokoro boundary requires PyKokoro `>=0.10.14,<0.11` and `AudioOutputPolicy.PRESERVE_SILENCE` on every synthesis. VoiceRender does not ask PyKokoro for raw inference output. This policy disables generic silence trimming while allowing configured short-sentence processing and target crops, AkinVox narration-context processing and target crops, and voice-level calibration. VoiceRender preserves PyKokoro's final returned waveform, verifies frame counts from that waveform through adapter and WAV persistence, and rejects out-of-range samples instead of clipping. Metadata records `renderer_output_policy = preserve_silence` and returned/adapter/persisted frame provenance, not equality with pre-crop model inference. AudioCompose owns downstream silence removal, boundary shaping, pauses, crossfades, and composition.
+
+-Pinned local and Voicefolio-managed reference sources are supported for PocketSynth, SoproSynth, and Kokoro enrollment. Local path bindings are machine-specific; managed references are portable. Preflight validates source metadata and measures requests without fetching managed audio or enrolling voices. Composition, external-media resolution, mastering, and export belong to downstream tools.
++Pinned local and Voicefolio-managed reference sources are supported for SoproSynth and Kokoro enrollment. PocketSynth API v2 supports only bundle-declared predefined voices. Local path bindings are machine-specific; managed references are portable. Preflight validates source metadata and measures requests without fetching managed audio or enrolling voices. Composition, external-media resolution, mastering, and export belong to downstream tools.
+
+ ## Engine failure diagnostics
+
+diff --git a/docs/renderprofile.md b/docs/renderprofile.md
+index 49d0c73..a8014ec 100644
+--- a/docs/renderprofile.md
++++ b/docs/renderprofile.md
+@@ -365,17 +365,6 @@ voicerender profile create \
+
+ Alternatively, create a profile with `--reference-wav PATH` and `--option 'reference_text=Exact words spoken.'`, or supply a verified source sidecar with `--voice-source PATH`. `.qvoice` uses the `qwen3.qvoice.v2` prepared format and its complete-file SHA-256 defines prepared-voice identity. Only the Qwen adapter accepts this format initially. Profile creation and validation inspect pins and metadata, they do not generate or prepare voices. Qwen operations use installed assets only; install them with `onnxvoice install` rather than expecting implicit acquisition.
+
+-### Copying a designed WAV to PocketSynth
++### PocketSynth voices
+
+-On a weaker machine, install PocketSynth and create a fresh local profile from the copied WAV:
+-
+-```bash
+-python -m pip install "voicerender[pocket]"
+-voicerender voices list --engine pocket --offline
+-voicerender profile create \
+-  --engine pocket --target <pocket-target> --language en-US \
+-  --reference-wav ./narrator.wav \
+-  --output pocket-narrator.renderprofile.toml
+-```
+-
+-The new profile computes a local content pin for the copied bytes. Do not reuse the creator's local RenderProfile or sidecar unchanged, since its absolute path points to the creator's machine. PocketSynth consumes the pinned WAV without importing or requiring Qwen3Synth. Qwen prompt and runtime provenance are not execution dependencies. If retaining that provenance matters, keep the protected source sidecar with the original asset records; the profile remains machine-local.
++PocketSynth API v2 supports only predefined voices declared by the selected bundle. Reference WAV and VoiceFolio-managed reference bindings are not supported.
+diff --git a/pyproject.toml b/pyproject.toml
+index e9f8ff0..2c4f5aa 100644
+--- a/pyproject.toml
++++ b/pyproject.toml
+@@ -28,7 +28,7 @@ kitten = ["kittensynth[cpu]>=0.1.9,<0.2"]
+ kokoro = ["pykokoro>=0.10.14,<0.11"]
+ piper = ["pipersynth>=0.2.5,<0.3"]
+ phonon = ["phononsynth[cpu]>=0.1.2,<0.2"]
+-pocket = ["pocketsynth[cpu]>=0.2.5,<0.3"]
++pocket = ["pocketsynth[cpu]>=0.2.8,<0.3"]
+ sopro = ["soprosynth[cpu]>=0.1.0,<0.2"]
+ supertonic = ["supertonicsynth[cpu]>=0.1.2,<0.2"]
+ qwen3 = ["qwen3synth[cpu]>=0.1.0,<0.2"]
+diff --git a/tests/test_backends.py b/tests/test_backends.py
+index 6b3d702..a9aeb0d 100644
+--- a/tests/test_backends.py
++++ b/tests/test_backends.py
+@@ -3,9 +3,11 @@
+ from __future__ import annotations
+
+ import sys
++from pathlib import Path
+ from types import SimpleNamespace
+
+ import numpy as np
++import pytest
+
+ from voicerender.engines.base import (
+     EngineSelection,
+@@ -18,7 +20,7 @@ from voicerender.engines.piper import PiperAdapter
+ from voicerender.engines.piper import discover_voices as piper_voices
+ from voicerender.engines.pipersynth import PiperSynthEngineSession
+ from voicerender.engines.pocket import PocketAdapter
+-from voicerender.engines.pocket import discover_voices as pocket_voices
++from voicerender.errors import ProfileError
+ from voicerender.models import VoiceBinding
+
+
+@@ -77,60 +79,14 @@ def test_piper_public_api(monkeypatch):
+     assert piper_voices(language="en-US")[0]["target_id"] == "model"
+
+
+-def test_pocket_reference_audio_public_api(monkeypatch, tmp_path):
+-    events = []
+-
+-    class Runtime:
+-        @classmethod
+-        def from_resolved(cls, bundle, offline):
+-            events.append(("runtime", bundle))
+-            return cls()
+-
+-        def prepare_voice(self, voice_source):
+-            events.append(("prepare", str(voice_source)))
+-            return "prepared"
+-
+-        def synthesize(self, request, *, voice, config, voice_level):
+-            events.append(("synthesize", request.text, voice))
+-            return SimpleNamespace(
+-                audio=np.ones(40, dtype=np.float32) / 4, sample_rate=24000, warnings=()
+-            )
+-
+-        def close(self):
+-            events.append(("close",))
++def test_pocket_api_v2_rejects_reference_audio():
++    reference = Path("reference.wav")
++    binding = VoiceBinding(engine="pocket", target_id="english", reference_audio=reference)
++    adapter = PocketAdapter()
+
+-    class BundleManager:
+-        def __init__(self, offline):
+-            events.append(("bundle_manager", offline))
+-
+-        def resolve_bundle(self, name, precision):
+-            return name
+-
+-        def list_bundles(self, language):
+-            return [SimpleNamespace(id="english", predefined_voices=("alba", "alex"))]
+-
+-    fake = SimpleNamespace(
+-        PocketRuntime=Runtime,
+-        BundleAssetManager=BundleManager,
+-        SynthesisRequest=lambda **kwargs: SimpleNamespace(**kwargs),
+-        GenerationConfig=lambda **kwargs: kwargs,
+-        VoiceLevelConfig=lambda mode: SimpleNamespace(mode=mode),
+-    )
+-    monkeypatch.setitem(sys.modules, "pocketsynth", fake)
+-    ref = tmp_path / "reference.wav"
+-    ref.write_bytes(b"fixture")
+-    binding = VoiceBinding(engine="pocket", target_id="english", reference_audio=ref)
+-    with PocketAdapter().open(binding) as session:
+-        result = session.synthesize(request_id="1", text="cloned", language="en-US")
+-        assert result.sample_rate == 24000
+-        typed_result = session.synthesize_request(
+-            SynthesisRequest("2", "typed", "en-US")
+-        )
+-        assert typed_result.sample_rate == 24000
+-    assert ("prepare", str(ref)) in events
+-    assert ("synthesize", "cloned", "prepared") in events
+-    assert events[-1] == ("close",)
+-    assert pocket_voices()[0]["voices"] == ["alba", "alex"]
++    assert adapter.capabilities.supports_reference_audio is False
++    with pytest.raises(ProfileError, match="API v2 does not support reference-audio voices"):
++        adapter.validate(binding)
+
+
+ def test_pipersynth_measure_and_synthesize_share_native_request(monkeypatch):
+diff --git a/tests/test_engine_registry.py b/tests/test_engine_registry.py
+index 8756338..28adc67 100644
+--- a/tests/test_engine_registry.py
++++ b/tests/test_engine_registry.py
+@@ -321,7 +321,7 @@ def test_registry_lists_eleven_engines_without_probing() -> None:
+     by_id = {item["id"]: item for item in listed}
+     assert by_id["sopro"]["supports_reference_voice"] is True
+     assert by_id["chatterbox"]["supports_reference_voice"] is True
+-    assert by_id["pocket"]["supports_reference_voice"] is True
++    assert by_id["pocket"]["supports_reference_voice"] is False
+     assert by_id["kokoro"]["supports_reference_voice"] is True
+     assert by_id["piper"]["supports_reference_voice"] is False
+     assert by_id["phonon"]["package"] == "phononsynth"
+@@ -362,6 +362,16 @@ def test_all_engine_probes_use_public_api_without_loading_models(
+             supports_request_measurement=True,
+             supports_voice_design=True,
+         )
++    elif engine == "pocket":
++        fake.REQUEST_API_VERSION = 2
++        fake.request_api_contract = lambda: SimpleNamespace(
++            version=2,
++            supports_named_voices=True,
++            supports_reference_voice=False,
++            supports_managed_reference_voice=False,
++            supports_voice_level=True,
++            supports_request_measurement=True,
++        )
+     elif engine in {"chatterbox", "sopro"}:
+         fake.request_api_contract = lambda: SimpleNamespace(
+             supports_reference_voice=True,
+@@ -703,6 +713,15 @@ def test_all_adapters_discover_fake_catalogs_without_model_downloads(
+         monkeypatch.setitem(sys.modules, PACKAGES[engine], fake)
+     elif engine == "pocket":
+         fake = _fake_package(PACKAGES[engine])
++        fake.REQUEST_API_VERSION = 2
++        fake.request_api_contract = lambda: SimpleNamespace(
++            version=2,
++            supports_named_voices=True,
++            supports_reference_voice=False,
++            supports_managed_reference_voice=False,
++            supports_voice_level=True,
++            supports_request_measurement=True,
++        )
+         fake.discover_bundles = lambda **kwargs: (
+             SimpleNamespace(
+                 id="pocket-demo",
+diff --git a/tests/test_pocketsynth_api.py b/tests/test_pocketsynth_api.py
+new file mode 100644
+index 0000000..abf52f1
+--- /dev/null
++++ b/tests/test_pocketsynth_api.py
+@@ -0,0 +1,143 @@
++from __future__ import annotations
++
++import sys
++from types import ModuleType, SimpleNamespace
++from typing import Any
++
++import pytest
++
++from voicerender.engines.base import EngineSelection
++from voicerender.engines.catalog import CatalogRequest
++from voicerender.engines.pocketsynth import PocketSynthEngineAdapter
++from voicerender.voice_sources import local_reference_source
++
++
++def _fake_pocketsynth(api_version: int) -> ModuleType:
++    module = ModuleType("pocketsynth")
++    module.__version__ = "0.2.8"
++    module.__file__ = "/fake/pocketsynth/__init__.py"
++    module.REQUEST_API_VERSION = api_version
++
++    class Runtime:
++        @classmethod
++        def from_resolved(cls, *_args: Any, **_kwargs: Any) -> Runtime:
++            return cls()
++
++        def prepare_voice(self, _source: Any) -> Any:
++            return object()
++
++        def synthesize(self, *_args: Any, **_kwargs: Any) -> Any:
++            return object()
++
++        def measure_request(self, *_args: Any, **_kwargs: Any) -> Any:
++            return object()
++
++        def close(self) -> None:
++            pass
++
++    class BundleAssetManager:
++        def resolve_bundle(self, *_args: Any, **_kwargs: Any) -> Any:
++            return object()
++
++    module.PocketRuntime = Runtime
++    module.SynthesisRequest = type("SynthesisRequest", (), {})
++    module.SynthesisResult = type("SynthesisResult", (), {})
++    module.GenerationConfig = lambda **kwargs: SimpleNamespace(**kwargs)
++    module.VoiceLevelConfig = type("VoiceLevelConfig", (), {})
++    module.SynthesisInputTooLongError = type("SynthesisInputTooLongError", (Exception,), {})
++    module.BundleAssetManager = BundleAssetManager
++    module.PreparedVoice = type("PreparedVoice", (), {})
++    module.RequestMeasure = type("RequestMeasure", (), {})
++    module.PocketSynthError = type("PocketSynthError", (Exception,), {})
++    module.discover_bundles = lambda **_kwargs: ()
++    module.runtime_identity = dict
++    module.request_api_contract = lambda: SimpleNamespace(
++        version=api_version,
++        supports_named_voices=True,
++        supports_reference_voice=False,
++        supports_managed_reference_voice=False,
++        supports_voice_level=True,
++        supports_request_measurement=True,
++    )
++    return module
++
++
++@pytest.mark.parametrize(
++    ("api_version", "compatible", "status"),
++    [
++        (2, True, "ready"),
++        (1, False, "api_version_incompatible"),
++    ],
++)
++def test_pocket_api_probe_requires_request_api_v2(
++    monkeypatch: pytest.MonkeyPatch,
++    api_version: int,
++    compatible: bool,
++    status: str,
++) -> None:
++    monkeypatch.setitem(sys.modules, "pocketsynth", _fake_pocketsynth(api_version))
++
++    probe = PocketSynthEngineAdapter().probe_api()
++
++    assert probe.compatible is compatible
++    assert probe.status == status
++    assert probe.expected_api_version == 2
++    assert probe.api_version == api_version
++
++
++def test_pocket_api_probe_requires_an_explicit_contract(
++    monkeypatch: pytest.MonkeyPatch,
++) -> None:
++    module = _fake_pocketsynth(2)
++    del module.REQUEST_API_VERSION
++    monkeypatch.setitem(sys.modules, "pocketsynth", module)
++
++    probe = PocketSynthEngineAdapter().probe_api()
++
++    assert not probe.compatible
++    assert probe.status == "api_incompatible"
++    assert "REQUEST_API_VERSION" in probe.missing_symbols
++
++
++def test_pocket_capabilities_advertise_only_predefined_voices() -> None:
++    capabilities = PocketSynthEngineAdapter().capabilities()
++
++    assert capabilities.supports_named_voices is True
++    assert capabilities.supports_reference_voice is False
++
++
++def test_pocket_discovery_and_selection_reject_reference_voices(
++    monkeypatch: pytest.MonkeyPatch,
++    tmp_path,
++) -> None:
++    module = _fake_pocketsynth(2)
++    module.discover_bundles = lambda **_kwargs: (
++        SimpleNamespace(
++            id="english_2026-10",
++            ref="pocket:english_2026-10",
++            display_name="Pocket English",
++            language="en-US",
++            predefined_voices=("alba",),
++            precisions=("int8",),
++            sample_rate=24000,
++            max_tokens=128,
++            aliases=(),
++            metadata={},
++        ),
++    )
++    monkeypatch.setitem(sys.modules, "pocketsynth", module)
++    adapter = PocketSynthEngineAdapter()
++    targets = adapter.discover(CatalogRequest(language="en-US"))
++    reference = tmp_path / "reference.wav"
++    reference.write_bytes(b"not a real wav")
++    selection = EngineSelection(
++        engine="pocket",
++        target_id="english_2026-10",
++        language="en-US",
++        metadata={"voice_source": local_reference_source(reference)},
++    )
++
++    diagnostics = adapter.validate_selection(selection)
++
++    assert targets[0].capabilities == frozenset({"predefined_voice"})
++    assert [item.code for item in diagnostics] == ["pocket.reference_voice_unsupported"]
+diff --git a/tests/test_pocketsynth_managed.py b/tests/test_pocketsynth_managed.py
+index 8173655..2ba8f01 100644
+--- a/tests/test_pocketsynth_managed.py
++++ b/tests/test_pocketsynth_managed.py
+@@ -94,7 +94,7 @@ def test_pocket_resolve_preserves_voicefolio_pins_without_fetching(
+
+     selection, diagnostics = PocketSynthEngineAdapter().resolve(_request(source))
+
+-    assert diagnostics == ()
++    assert [item.code for item in diagnostics] == ["pocket.reference_voice_unsupported"]
+     assert selection.metadata["voice_source"] == source
+
+
+@@ -108,7 +108,7 @@ def test_pocket_resolve_reports_stale_pins_without_rewriting_them(
+
+     selection, diagnostics = PocketSynthEngineAdapter().resolve(_request(source))
+
+-    assert [item.code for item in diagnostics] == ["managed_voice.invalid_source"]
++    assert [item.code for item in diagnostics] == ["pocket.reference_voice_unsupported"]
+     assert selection.metadata["voice_source"] == source
+
+
+@@ -424,7 +424,7 @@ def test_catalog_options_remain_separate_and_voice_browsing_uses_voicefolio(
+             catalog_path=model_catalog_path,
+         )
+     )
+-    assert diagnostics == ()
++    assert [item.code for item in diagnostics] == ["pocket.reference_voice_unsupported"]
+     assert selection.options["voice_catalog_path"] == voice_catalog_path
+     assert selection.options["catalog_path"] == model_catalog_path
+
+@@ -459,7 +459,7 @@ def test_catalog_options_remain_separate_and_voice_browsing_uses_voicefolio(
+     )
+     assert manager.kwargs["catalog_path"] == model_catalog_path
+     assert "voice_catalog_path" not in manager.kwargs
+-    assert voicefolio_paths == [(voice_catalog_path,), (voice_catalog_path,)]
++    assert voicefolio_paths == [(voice_catalog_path,)]
+
+     from voicerender.engines.pocketsynth import _discover_bundles
+
+diff --git a/voicerender/engines/pocket.py b/voicerender/engines/pocket.py
+index 74c13c5..d07ab1a 100644
+--- a/voicerender/engines/pocket.py
++++ b/voicerender/engines/pocket.py
+@@ -27,7 +27,7 @@ class PocketAdapter:
+     id = "pocket"
+     package = "pocketsynth"
+     capabilities = EngineCapabilities(
+-        supports_reference_audio=True,
++        supports_reference_audio=False,
+         options=_ALLOWED,
+         supports_synthesis_request=True,
+     )
+@@ -42,12 +42,12 @@ class PocketAdapter:
+         unknown = set(binding.options) - _ALLOWED
+         if unknown:
+             raise ProfileError(f"Unsupported Pocket options: {sorted(unknown)}")
+-        if not binding.reference_audio and not binding.voice:
+-            raise ProfileError("Pocket requires a named voice or reference_audio")
++        if binding.reference_audio:
++            raise ProfileError("PocketSynth API v2 does not support reference-audio voices")
++        if not binding.voice:
++            raise ProfileError("Pocket requires a predefined voice")
+         if binding.speaker is not None:
+             raise ProfileError("Pocket does not support speaker selection")
+-        if binding.reference_audio and not binding.reference_audio.is_file():
+-            raise ProfileError(f"Reference audio missing: {binding.reference_audio}")
+         if "native_speed" in binding.options:
+             raise ProfileError("PocketSynth has no supported native speed control")
+
+@@ -63,13 +63,17 @@ class PocketAdapter:
+         opts = binding.options
+         try:
+             manager = pocketsynth.BundleAssetManager(
++                cache_dir=opts.get("cache_dir"),
++                catalog_path=opts.get("catalog_path"),
+                 offline=bool(opts.get("offline", False))
+             )
+             bundle = manager.resolve_bundle(
+                 binding.target_id, precision=opts.get("precision", "int8")
+             )
+             runtime = pocketsynth.PocketRuntime.from_resolved(
+-                bundle, offline=bool(opts.get("offline", False))
++                bundle,
++                cache_dir=opts.get("cache_dir"),
++                offline=bool(opts.get("offline", False))
+             )
+             generation_args = {
+                 key: opts[key]
+@@ -140,8 +144,7 @@ def discover_voices(
+             'Install optional runtime: pip install "voicerender[pocket]"'
+         ) from exc
+     try:
+-        manager = pocketsynth.BundleAssetManager(offline=offline)
+-        bundles = manager.list_bundles(language=language)
++        bundles = pocketsynth.discover_bundles(language=language, offline=offline)
+         output = []
+         for bundle in bundles:
+             bundle_id = getattr(bundle, "id", None) or getattr(
+diff --git a/voicerender/engines/pocketsynth.py b/voicerender/engines/pocketsynth.py
+index 119af9d..6358b84 100644
+--- a/voicerender/engines/pocketsynth.py
++++ b/voicerender/engines/pocketsynth.py
+@@ -25,10 +25,9 @@ from ..voice_sources import (
+     ResolvedReferenceAudio,
+     normalize_voice_source,
+     resolve_reference_audio,
+-    validate_voice_source,
+     voice_source_identity,
+ )
+-from .api_probe import SUPPORTED_REQUEST_API_VERSION, EngineApiProbe, probe_public_api
++from .api_probe import EngineApiProbe, probe_public_api
+ from .base import (
+     PCM_RANGE_POLICY,
+     EngineCapabilities,
+@@ -53,6 +52,8 @@ from .metadata import (
+ )
+ from .profiles import make_renderprofile_fragment, validate_voice_source_binding
+
++POCKET_REQUEST_API_VERSION = 2
++
+ POCKET_OPTION_NAMES = frozenset(
+     {
+         "precision",
+@@ -451,7 +452,7 @@ class PocketSynthEngineSession:
+         if source is None:
+             voice_name = request.voice or self._selection.voice
+             if not voice_name:
+-                raise ValueError("PocketSynth requires a predefined or reference voice")
++                raise ValueError("PocketSynth requires a predefined voice")
+             source = {"kind": "named", "value": voice_name}
+
+         kind = str(source["kind"])
+@@ -751,7 +752,15 @@ class PocketSynthEngineAdapter:
+                 ),
+                 "BundleAssetManager": ("resolve_bundle",),
+             },
+-            expected_api_version=SUPPORTED_REQUEST_API_VERSION,
++            expected_api_version=POCKET_REQUEST_API_VERSION,
++            require_explicit_contract=True,
++            contract_fields=(
++                "supports_named_voices",
++                "supports_reference_voice",
++                "supports_managed_reference_voice",
++                "supports_voice_level",
++                "supports_request_measurement",
++            ),
+             contract_required_symbols=(
+                 "RequestMeasure",
+                 "discover_bundles",
+@@ -772,7 +781,7 @@ class PocketSynthEngineAdapter:
+             id=self.id,
+             voice_binding_namespace="pocket",
+             supports_named_voices=True,
+-            supports_reference_voice=True,
++            supports_reference_voice=False,
+             supports_qualities=True,
+             option_names=POCKET_OPTION_NAMES,
+             supports_voice_level_calibration=True,
+@@ -861,7 +870,7 @@ class PocketSynthEngineAdapter:
+                     ),
+                     qualities=tuple(metadata["qualities"]),
+                     aliases=tuple(getattr(bundle, "aliases", ()) or ()),
+-                    capabilities=frozenset({"predefined_voice", "reference_voice"}),
++                    capabilities=frozenset({"predefined_voice"}),
+                     metadata=metadata,
+                 )
+             )
+@@ -901,13 +910,15 @@ class PocketSynthEngineAdapter:
+             try:
+                 normalized_source = normalize_voice_source(voice_source).as_mapping()
+                 voice_source = normalized_source
+-                diagnostics.extend(
+-                    validate_voice_source(
+-                        normalized_source,
+-                        offline=bool(getattr(request, "offline", False)),
+-                        catalog_paths=options.get("voice_catalog_path"),
++                if normalized_source["kind"] != "named":
++                    diagnostics.append(
++                        EngineDiagnostic(
++                            code="pocket.reference_voice_unsupported",
++                            severity="error",
++                            message="PocketSynth API v2 supports only bundle-declared predefined voices.",
++                            field="render.target.voice",
++                        )
+                     )
+-                )
+             except (EngineError, ValueError) as exc:
+                 diagnostics.append(
+                     EngineDiagnostic(
+@@ -1049,16 +1060,25 @@ class PocketSynthEngineAdapter:
+             else ("named" if selection.voice else None)
+         )
+         voice_name = str(source["value"]) if source is not None else selection.voice
+-        if voice_kind is None:
++        if source is not None and source["kind"] != "named":
++            diagnostics.append(
++                EngineDiagnostic(
++                    code="pocket.reference_voice_unsupported",
++                    severity="error",
++                    message="PocketSynth API v2 supports only bundle-declared predefined voices.",
++                    field="render.target.voice",
++                )
++            )
++        elif voice_kind is None:
+             diagnostics.append(
+                 EngineDiagnostic(
+                     code="pocket.voice_required",
+                     severity="error",
+-                    message="Select a PocketSynth predefined voice or reference WAV voice.",
++                    message="Select a PocketSynth predefined voice.",
+                     field="render.target.voice",
+                 )
+             )
+-        elif voice_kind == "named" and voice_name not in voices:
++        elif voice_name not in voices:
+             diagnostics.append(
+                 EngineDiagnostic(
+                     code="pocket.voice_not_found",
+@@ -1070,14 +1090,6 @@ class PocketSynthEngineAdapter:
+                     field="render.target.voice",
+                 )
+             )
+-        elif source is not None and voice_kind in {"reference", "managed_reference"}:
+-            diagnostics.extend(
+-                validate_voice_source(
+-                    source,
+-                    offline=selection.offline,
+-                    catalog_paths=selection.options.get("voice_catalog_path"),
+-                )
+-            )
+         return tuple(diagnostics)
+
+     def target_metadata(self, selection: EngineSelection) -> Mapping[str, Any]:
+diff --git a/voicerender/engines/registry.py b/voicerender/engines/registry.py
+index e1eaeed..c1e6f35 100644
+--- a/voicerender/engines/registry.py
++++ b/voicerender/engines/registry.py
+@@ -74,7 +74,7 @@ _ENGINE_MODULES: dict[str, BuiltinEngineSpec] = {
+         "pocketsynth",
+         "voicerender.engines.pocketsynth",
+         "PocketSynthEngineAdapter",
+-        True,
++        False,
+     ),
+     "sopro": BuiltinEngineSpec(
+         "soprosynth", "voicerender.engines.soprosynth", "SoproSynthEngineAdapter", True

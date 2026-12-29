@@ -1,0 +1,36 @@
+{
+  "candidate_count": 1,
+  "candidates": [
+    {
+      "additions": 229,
+      "deletions": 107,
+      "patch_file": "246174cb4e2811c3dafc4bdf74fca55198a04389.patch",
+      "patch_sha256": "4d5c90f1479df44711e24a1bf53a54244aeaa1e4389c053e1b54239550039513",
+      "paths": [
+        "README.md",
+        "docs/index.md",
+        "docs/renderprofile.md",
+        "pyproject.toml",
+        "tests/test_backends.py",
+        "tests/test_engine_registry.py",
+        "tests/test_pocketsynth_api.py",
+        "tests/test_pocketsynth_managed.py",
+        "voicerender/engines/pocket.py",
+        "voicerender/engines/pocketsynth.py",
+        "voicerender/engines/registry.py"
+      ],
+      "sha": "246174cb4e2811c3dafc4bdf74fca55198a04389",
+      "short_sha": "246174c",
+      "source_ref": "git:246174cb4e2811c3dafc4bdf74fca55198a04389"
+    }
+  ],
+  "git_base_ref": "12d8d8d26342575bc302659d11f811d8d4927ad8",
+  "git_base_sha": "12d8d8d26342575bc302659d11f811d8d4927ad8",
+  "git_head_ref": "246174cb4e2811c3dafc4bdf74fca55198a04389",
+  "git_head_sha": "246174cb4e2811c3dafc4bdf74fca55198a04389",
+  "git_object_format": "sha1",
+  "include_merges": "nontrivial",
+  "object_type": "git_evidence_manifest",
+  "release_version": "v0.2.20",
+  "schema_version": 1
+}

@@ -1,0 +1,22 @@
+rows:
+  - sha: 246174cb4e2811c3dafc4bdf74fca55198a04389
+    inspected: true
+    inspected_paths:
+      - README.md
+      - docs/index.md
+      - docs/renderprofile.md
+      - pyproject.toml
+      - tests/test_backends.py
+      - tests/test_engine_registry.py
+      - tests/test_pocketsynth_api.py
+      - tests/test_pocketsynth_managed.py
+      - voicerender/engines/pocket.py
+      - voicerender/engines/pocketsynth.py
+      - voicerender/engines/registry.py
+    observed_behavior: "PocketSynth requires API v2 and predefined bundle voices; reference and managed reference voices are rejected, and the optional dependency minimum is raised."
+    public_impact: public
+    decision: accepted
+    target_entry_key: null
+    target_entry_id: null
+    notes: ""
+    stale: false
