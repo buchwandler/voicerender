@@ -183,6 +183,26 @@ def test_voice_selectors_list_inspect_and_round_trip(monkeypatch) -> None:
     assert voice_descriptor_to_dict(inspected)["languages"] == ["en-US"]
 
 
+def test_provider_qualified_voice_selector_round_trips() -> None:
+    selector = "pocket:english_2026-10/kokoro:af_heart"
+
+    parsed = parse_voice_selector(selector)
+
+    assert parsed.engine == "pocket"
+    assert parsed.target_id == "english_2026-10"
+    assert parsed.voice == "kokoro:af_heart"
+    assert f"{parsed.engine}:{parsed.target_id}/{parsed.voice}" == selector
+
+
+def test_voice_selector_rejects_colon_in_target() -> None:
+    try:
+        parse_voice_selector("pocket:english:2026-10/kokoro:af_heart")
+    except ProfileError as exc:
+        assert "target" in str(exc)
+    else:
+        raise AssertionError("colons are not allowed in target identifiers")
+
+
 def test_voice_descriptor_to_dict_serializes_nested_read_only_metadata() -> None:
     descriptor = replace(
         _target_descriptor(),

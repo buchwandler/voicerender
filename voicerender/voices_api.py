@@ -38,8 +38,8 @@ class ParsedVoiceSelector:
 
 
 def parse_voice_selector(selector: str) -> ParsedVoiceSelector:
-    """Parse the canonical ENGINE:TARGET[/VOICE][#SPEAKER] grammar."""
-    if not isinstance(selector, str) or selector.count(":") != 1:
+    """Parse ENGINE:TARGET[/VOICE][#SPEAKER], allowing colons within VOICE."""
+    if not isinstance(selector, str) or ":" not in selector:
         raise ProfileError("Voice selector must use ENGINE:TARGET[/VOICE][#SPEAKER]")
     engine, value = selector.split(":", 1)
     if not engine or not value:
@@ -73,6 +73,8 @@ def parse_voice_selector(selector: str) -> ParsedVoiceSelector:
         target_id, voice = value, None
     if not target_id:
         raise ProfileError("Voice selector target must be non-empty")
+    if ":" in target_id:
+        raise ProfileError("Voice selector target cannot contain ':'")
     return ParsedVoiceSelector(normalize_engine_id(engine), target_id, voice, speaker)
 
 
