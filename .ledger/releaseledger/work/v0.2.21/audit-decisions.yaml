@@ -1,0 +1,13 @@
+rows:
+  - sha: 93d467b82a3b37010e19d7a710b2258fd7669826
+    inspected: true
+    inspected_paths:
+      - tests/test_voice_descriptors.py
+      - voicerender/voices_api.py
+    observed_behavior: Voice selectors accept provider-qualified voice names containing colons while rejecting colons in target identifiers.
+    public_impact: public
+    decision: accepted
+    target_entry_key: null
+    target_entry_id: null
+    notes: ""
+    stale: false

@@ -1,0 +1,36 @@
+schema_version: 1
+object_type: commit_audit_sheet
+versioning:
+  schema_version: 1
+  revision: 3
+release_version: v0.2.21
+git_base_ref: v0.2.20
+git_base_sha: c2c611b4eec6395ab6f1ae5fa306ed3b67844a42
+git_head_ref: HEAD
+git_head_sha: 93d467b82a3b37010e19d7a710b2258fd7669826
+git_range: c2c611b4eec6395ab6f1ae5fa306ed3b67844a42..93d467b82a3b37010e19d7a710b2258fd7669826
+commit_count: 1
+rows:
+  - sha: 93d467b82a3b37010e19d7a710b2258fd7669826
+    source_ref: git:93d467b82a3b37010e19d7a710b2258fd7669826
+    short_sha: 93d467b
+    changed_paths:
+      - tests/test_voice_descriptors.py
+      - voicerender/voices_api.py
+    stats:
+      files_changed: 2
+      insertions: 24
+      deletions: 2
+    inspected: true
+    inspected_paths:
+      - tests/test_voice_descriptors.py
+      - voicerender/voices_api.py
+    observed_behavior:
+      Voice selectors accept provider-qualified voice names containing
+      colons while rejecting colons in target identifiers.
+    public_impact: public
+    decision: accepted
+    stale: false
+    evidence_subject: "feat: fix voice parsing"
+    target_entry_id: entry-0001
+    notes: ""

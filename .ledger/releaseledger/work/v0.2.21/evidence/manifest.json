@@ -1,0 +1,24 @@
+{
+  "candidate_count": 1,
+  "candidates": [
+    {
+      "additions": 24,
+      "deletions": 2,
+      "patch_file": "93d467b82a3b37010e19d7a710b2258fd7669826.patch",
+      "patch_sha256": "1dc9ed1c2eba895b4a2c5e6c794aa8427efb85b1de2ebbacc3ce4f0e7b17326a",
+      "paths": ["tests/test_voice_descriptors.py", "voicerender/voices_api.py"],
+      "sha": "93d467b82a3b37010e19d7a710b2258fd7669826",
+      "short_sha": "93d467b",
+      "source_ref": "git:93d467b82a3b37010e19d7a710b2258fd7669826"
+    }
+  ],
+  "git_base_ref": "c2c611b4eec6395ab6f1ae5fa306ed3b67844a42",
+  "git_base_sha": "c2c611b4eec6395ab6f1ae5fa306ed3b67844a42",
+  "git_head_ref": "93d467b82a3b37010e19d7a710b2258fd7669826",
+  "git_head_sha": "93d467b82a3b37010e19d7a710b2258fd7669826",
+  "git_object_format": "sha1",
+  "include_merges": "nontrivial",
+  "object_type": "git_evidence_manifest",
+  "release_version": "v0.2.21",
+  "schema_version": 1
+}

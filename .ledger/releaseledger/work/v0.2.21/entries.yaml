@@ -1,0 +1,26 @@
+schema: releaseledger.entry-batch.v1
+operation: create
+schema_version: 1
+object_type: release_entry_batch
+release_version: v0.2.21
+git_base_ref: c2c611b4eec6395ab6f1ae5fa306ed3b67844a42
+git_base_sha: c2c611b4eec6395ab6f1ae5fa306ed3b67844a42
+git_head_ref: 93d467b82a3b37010e19d7a710b2258fd7669826
+git_head_sha: 93d467b82a3b37010e19d7a710b2258fd7669826
+git_object_format: sha1
+include_merges: nontrivial
+entries:
+  - kind: fixed
+    summary: Fixed voice selectors to accept provider-qualified voice names containing colons
+    status: accepted
+    source_refs:
+      - git:93d467b82a3b37010e19d7a710b2258fd7669826
+    paths:
+      - tests/test_voice_descriptors.py
+      - voicerender/voices_api.py
+    sources:
+      - git:93d467b82a3b37010e19d7a710b2258fd7669826
+    prs: []
+    issues: []
+    contributors:
+      - "@holgern"

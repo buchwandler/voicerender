@@ -1,0 +1,57 @@
+ tests/test_voice_descriptors.py | 20 ++++++++++++++++++++
+ voicerender/voices_api.py       |  6 ++++--
+ 2 files changed, 24 insertions(+), 2 deletions(-)
+
+diff --git a/tests/test_voice_descriptors.py b/tests/test_voice_descriptors.py
+index f80346b..5ae2601 100644
+--- a/tests/test_voice_descriptors.py
++++ b/tests/test_voice_descriptors.py
+@@ -183,6 +183,26 @@ def test_voice_selectors_list_inspect_and_round_trip(monkeypatch) -> None:
+     assert voice_descriptor_to_dict(inspected)["languages"] == ["en-US"]
+
+
++def test_provider_qualified_voice_selector_round_trips() -> None:
++    selector = "pocket:english_2026-10/kokoro:af_heart"
++
++    parsed = parse_voice_selector(selector)
++
++    assert parsed.engine == "pocket"
++    assert parsed.target_id == "english_2026-10"
++    assert parsed.voice == "kokoro:af_heart"
++    assert f"{parsed.engine}:{parsed.target_id}/{parsed.voice}" == selector
++
++
++def test_voice_selector_rejects_colon_in_target() -> None:
++    try:
++        parse_voice_selector("pocket:english:2026-10/kokoro:af_heart")
++    except ProfileError as exc:
++        assert "target" in str(exc)
++    else:
++        raise AssertionError("colons are not allowed in target identifiers")
++
++
+ def test_voice_descriptor_to_dict_serializes_nested_read_only_metadata() -> None:
+     descriptor = replace(
+         _target_descriptor(),
+diff --git a/voicerender/voices_api.py b/voicerender/voices_api.py
+index 216da54..8f76bd1 100644
+--- a/voicerender/voices_api.py
++++ b/voicerender/voices_api.py
+@@ -38,8 +38,8 @@ class ParsedVoiceSelector:
+
+
+ def parse_voice_selector(selector: str) -> ParsedVoiceSelector:
+-    """Parse the canonical ENGINE:TARGET[/VOICE][#SPEAKER] grammar."""
+-    if not isinstance(selector, str) or selector.count(":") != 1:
++    """Parse ENGINE:TARGET[/VOICE][#SPEAKER], allowing colons within VOICE."""
++    if not isinstance(selector, str) or ":" not in selector:
+         raise ProfileError("Voice selector must use ENGINE:TARGET[/VOICE][#SPEAKER]")
+     engine, value = selector.split(":", 1)
+     if not engine or not value:
+@@ -73,6 +73,8 @@ def parse_voice_selector(selector: str) -> ParsedVoiceSelector:
+         target_id, voice = value, None
+     if not target_id:
+         raise ProfileError("Voice selector target must be non-empty")
++    if ":" in target_id:
++        raise ProfileError("Voice selector target cannot contain ':'")
+     return ParsedVoiceSelector(normalize_engine_id(engine), target_id, voice, speaker)
