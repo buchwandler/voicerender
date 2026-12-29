@@ -94,7 +94,7 @@ def test_pocket_resolve_preserves_voicefolio_pins_without_fetching(
 
     selection, diagnostics = PocketSynthEngineAdapter().resolve(_request(source))
 
-    assert diagnostics == ()
+    assert [item.code for item in diagnostics] == ["pocket.reference_voice_unsupported"]
     assert selection.metadata["voice_source"] == source
 
 
@@ -108,7 +108,7 @@ def test_pocket_resolve_reports_stale_pins_without_rewriting_them(
 
     selection, diagnostics = PocketSynthEngineAdapter().resolve(_request(source))
 
-    assert [item.code for item in diagnostics] == ["managed_voice.invalid_source"]
+    assert [item.code for item in diagnostics] == ["pocket.reference_voice_unsupported"]
     assert selection.metadata["voice_source"] == source
 
 
@@ -424,7 +424,7 @@ def test_catalog_options_remain_separate_and_voice_browsing_uses_voicefolio(
             catalog_path=model_catalog_path,
         )
     )
-    assert diagnostics == ()
+    assert [item.code for item in diagnostics] == ["pocket.reference_voice_unsupported"]
     assert selection.options["voice_catalog_path"] == voice_catalog_path
     assert selection.options["catalog_path"] == model_catalog_path
 
@@ -459,7 +459,7 @@ def test_catalog_options_remain_separate_and_voice_browsing_uses_voicefolio(
     )
     assert manager.kwargs["catalog_path"] == model_catalog_path
     assert "voice_catalog_path" not in manager.kwargs
-    assert voicefolio_paths == [(voice_catalog_path,), (voice_catalog_path,)]
+    assert voicefolio_paths == [(voice_catalog_path,)]
 
     from voicerender.engines.pocketsynth import _discover_bundles
 

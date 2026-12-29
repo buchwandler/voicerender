@@ -321,7 +321,7 @@ def test_registry_lists_eleven_engines_without_probing() -> None:
     by_id = {item["id"]: item for item in listed}
     assert by_id["sopro"]["supports_reference_voice"] is True
     assert by_id["chatterbox"]["supports_reference_voice"] is True
-    assert by_id["pocket"]["supports_reference_voice"] is True
+    assert by_id["pocket"]["supports_reference_voice"] is False
     assert by_id["kokoro"]["supports_reference_voice"] is True
     assert by_id["piper"]["supports_reference_voice"] is False
     assert by_id["phonon"]["package"] == "phononsynth"
@@ -361,6 +361,16 @@ def test_all_engine_probes_use_public_api_without_loading_models(
             supports_reference_voice=True,
             supports_request_measurement=True,
             supports_voice_design=True,
+        )
+    elif engine == "pocket":
+        fake.REQUEST_API_VERSION = 2
+        fake.request_api_contract = lambda: SimpleNamespace(
+            version=2,
+            supports_named_voices=True,
+            supports_reference_voice=False,
+            supports_managed_reference_voice=False,
+            supports_voice_level=True,
+            supports_request_measurement=True,
         )
     elif engine in {"chatterbox", "sopro"}:
         fake.request_api_contract = lambda: SimpleNamespace(
@@ -703,6 +713,15 @@ def test_all_adapters_discover_fake_catalogs_without_model_downloads(
         monkeypatch.setitem(sys.modules, PACKAGES[engine], fake)
     elif engine == "pocket":
         fake = _fake_package(PACKAGES[engine])
+        fake.REQUEST_API_VERSION = 2
+        fake.request_api_contract = lambda: SimpleNamespace(
+            version=2,
+            supports_named_voices=True,
+            supports_reference_voice=False,
+            supports_managed_reference_voice=False,
+            supports_voice_level=True,
+            supports_request_measurement=True,
+        )
         fake.discover_bundles = lambda **kwargs: (
             SimpleNamespace(
                 id="pocket-demo",

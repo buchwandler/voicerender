@@ -365,17 +365,6 @@ voicerender profile create \
 
 Alternatively, create a profile with `--reference-wav PATH` and `--option 'reference_text=Exact words spoken.'`, or supply a verified source sidecar with `--voice-source PATH`. `.qvoice` uses the `qwen3.qvoice.v2` prepared format and its complete-file SHA-256 defines prepared-voice identity. Only the Qwen adapter accepts this format initially. Profile creation and validation inspect pins and metadata, they do not generate or prepare voices. Qwen operations use installed assets only; install them with `onnxvoice install` rather than expecting implicit acquisition.
 
-### Copying a designed WAV to PocketSynth
+### PocketSynth voices
 
-On a weaker machine, install PocketSynth and create a fresh local profile from the copied WAV:
-
-```bash
-python -m pip install "voicerender[pocket]"
-voicerender voices list --engine pocket --offline
-voicerender profile create \
-  --engine pocket --target <pocket-target> --language en-US \
-  --reference-wav ./narrator.wav \
-  --output pocket-narrator.renderprofile.toml
-```
-
-The new profile computes a local content pin for the copied bytes. Do not reuse the creator's local RenderProfile or sidecar unchanged, since its absolute path points to the creator's machine. PocketSynth consumes the pinned WAV without importing or requiring Qwen3Synth. Qwen prompt and runtime provenance are not execution dependencies. If retaining that provenance matters, keep the protected source sidecar with the original asset records; the profile remains machine-local.
+PocketSynth API v2 supports only predefined voices declared by the selected bundle. Reference WAV and VoiceFolio-managed reference bindings are not supported.

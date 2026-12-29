@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import sys
+from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
+import pytest
 
 from voicerender.engines.base import (
     EngineSelection,
@@ -18,7 +20,7 @@ from voicerender.engines.piper import PiperAdapter
 from voicerender.engines.piper import discover_voices as piper_voices
 from voicerender.engines.pipersynth import PiperSynthEngineSession
 from voicerender.engines.pocket import PocketAdapter
-from voicerender.engines.pocket import discover_voices as pocket_voices
+from voicerender.errors import ProfileError
 from voicerender.models import VoiceBinding
 
 
@@ -77,60 +79,14 @@ def test_piper_public_api(monkeypatch):
     assert piper_voices(language="en-US")[0]["target_id"] == "model"
 
 
-def test_pocket_reference_audio_public_api(monkeypatch, tmp_path):
-    events = []
+def test_pocket_api_v2_rejects_reference_audio():
+    reference = Path("reference.wav")
+    binding = VoiceBinding(engine="pocket", target_id="english", reference_audio=reference)
+    adapter = PocketAdapter()
 
-    class Runtime:
-        @classmethod
-        def from_resolved(cls, bundle, offline):
-            events.append(("runtime", bundle))
-            return cls()
-
-        def prepare_voice(self, voice_source):
-            events.append(("prepare", str(voice_source)))
-            return "prepared"
-
-        def synthesize(self, request, *, voice, config, voice_level):
-            events.append(("synthesize", request.text, voice))
-            return SimpleNamespace(
-                audio=np.ones(40, dtype=np.float32) / 4, sample_rate=24000, warnings=()
-            )
-
-        def close(self):
-            events.append(("close",))
-
-    class BundleManager:
-        def __init__(self, offline):
-            events.append(("bundle_manager", offline))
-
-        def resolve_bundle(self, name, precision):
-            return name
-
-        def list_bundles(self, language):
-            return [SimpleNamespace(id="english", predefined_voices=("alba", "alex"))]
-
-    fake = SimpleNamespace(
-        PocketRuntime=Runtime,
-        BundleAssetManager=BundleManager,
-        SynthesisRequest=lambda **kwargs: SimpleNamespace(**kwargs),
-        GenerationConfig=lambda **kwargs: kwargs,
-        VoiceLevelConfig=lambda mode: SimpleNamespace(mode=mode),
-    )
-    monkeypatch.setitem(sys.modules, "pocketsynth", fake)
-    ref = tmp_path / "reference.wav"
-    ref.write_bytes(b"fixture")
-    binding = VoiceBinding(engine="pocket", target_id="english", reference_audio=ref)
-    with PocketAdapter().open(binding) as session:
-        result = session.synthesize(request_id="1", text="cloned", language="en-US")
-        assert result.sample_rate == 24000
-        typed_result = session.synthesize_request(
-            SynthesisRequest("2", "typed", "en-US")
-        )
-        assert typed_result.sample_rate == 24000
-    assert ("prepare", str(ref)) in events
-    assert ("synthesize", "cloned", "prepared") in events
-    assert events[-1] == ("close",)
-    assert pocket_voices()[0]["voices"] == ["alba", "alex"]
+    assert adapter.capabilities.supports_reference_audio is False
+    with pytest.raises(ProfileError, match="API v2 does not support reference-audio voices"):
+        adapter.validate(binding)
 
 
 def test_pipersynth_measure_and_synthesize_share_native_request(monkeypatch):

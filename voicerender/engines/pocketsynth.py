@@ -25,10 +25,9 @@ from ..voice_sources import (
     ResolvedReferenceAudio,
     normalize_voice_source,
     resolve_reference_audio,
-    validate_voice_source,
     voice_source_identity,
 )
-from .api_probe import SUPPORTED_REQUEST_API_VERSION, EngineApiProbe, probe_public_api
+from .api_probe import EngineApiProbe, probe_public_api
 from .base import (
     PCM_RANGE_POLICY,
     EngineCapabilities,
@@ -52,6 +51,8 @@ from .metadata import (
     normalize_locale_tag,
 )
 from .profiles import make_renderprofile_fragment, validate_voice_source_binding
+
+POCKET_REQUEST_API_VERSION = 2
 
 POCKET_OPTION_NAMES = frozenset(
     {
@@ -451,7 +452,7 @@ class PocketSynthEngineSession:
         if source is None:
             voice_name = request.voice or self._selection.voice
             if not voice_name:
-                raise ValueError("PocketSynth requires a predefined or reference voice")
+                raise ValueError("PocketSynth requires a predefined voice")
             source = {"kind": "named", "value": voice_name}
 
         kind = str(source["kind"])
@@ -751,7 +752,15 @@ class PocketSynthEngineAdapter:
                 ),
                 "BundleAssetManager": ("resolve_bundle",),
             },
-            expected_api_version=SUPPORTED_REQUEST_API_VERSION,
+            expected_api_version=POCKET_REQUEST_API_VERSION,
+            require_explicit_contract=True,
+            contract_fields=(
+                "supports_named_voices",
+                "supports_reference_voice",
+                "supports_managed_reference_voice",
+                "supports_voice_level",
+                "supports_request_measurement",
+            ),
             contract_required_symbols=(
                 "RequestMeasure",
                 "discover_bundles",
@@ -772,7 +781,7 @@ class PocketSynthEngineAdapter:
             id=self.id,
             voice_binding_namespace="pocket",
             supports_named_voices=True,
-            supports_reference_voice=True,
+            supports_reference_voice=False,
             supports_qualities=True,
             option_names=POCKET_OPTION_NAMES,
             supports_voice_level_calibration=True,
@@ -861,7 +870,7 @@ class PocketSynthEngineAdapter:
                     ),
                     qualities=tuple(metadata["qualities"]),
                     aliases=tuple(getattr(bundle, "aliases", ()) or ()),
-                    capabilities=frozenset({"predefined_voice", "reference_voice"}),
+                    capabilities=frozenset({"predefined_voice"}),
                     metadata=metadata,
                 )
             )
@@ -901,13 +910,15 @@ class PocketSynthEngineAdapter:
             try:
                 normalized_source = normalize_voice_source(voice_source).as_mapping()
                 voice_source = normalized_source
-                diagnostics.extend(
-                    validate_voice_source(
-                        normalized_source,
-                        offline=bool(getattr(request, "offline", False)),
-                        catalog_paths=options.get("voice_catalog_path"),
+                if normalized_source["kind"] != "named":
+                    diagnostics.append(
+                        EngineDiagnostic(
+                            code="pocket.reference_voice_unsupported",
+                            severity="error",
+                            message="PocketSynth API v2 supports only bundle-declared predefined voices.",
+                            field="render.target.voice",
+                        )
                     )
-                )
             except (EngineError, ValueError) as exc:
                 diagnostics.append(
                     EngineDiagnostic(
@@ -1049,16 +1060,25 @@ class PocketSynthEngineAdapter:
             else ("named" if selection.voice else None)
         )
         voice_name = str(source["value"]) if source is not None else selection.voice
-        if voice_kind is None:
+        if source is not None and source["kind"] != "named":
+            diagnostics.append(
+                EngineDiagnostic(
+                    code="pocket.reference_voice_unsupported",
+                    severity="error",
+                    message="PocketSynth API v2 supports only bundle-declared predefined voices.",
+                    field="render.target.voice",
+                )
+            )
+        elif voice_kind is None:
             diagnostics.append(
                 EngineDiagnostic(
                     code="pocket.voice_required",
                     severity="error",
-                    message="Select a PocketSynth predefined voice or reference WAV voice.",
+                    message="Select a PocketSynth predefined voice.",
                     field="render.target.voice",
                 )
             )
-        elif voice_kind == "named" and voice_name not in voices:
+        elif voice_name not in voices:
             diagnostics.append(
                 EngineDiagnostic(
                     code="pocket.voice_not_found",
@@ -1068,14 +1088,6 @@ class PocketSynthEngineAdapter:
                         f"PocketSynth bundle {bundle_id!r}."
                     ),
                     field="render.target.voice",
-                )
-            )
-        elif source is not None and voice_kind in {"reference", "managed_reference"}:
-            diagnostics.extend(
-                validate_voice_source(
-                    source,
-                    offline=selection.offline,
-                    catalog_paths=selection.options.get("voice_catalog_path"),
                 )
             )
         return tuple(diagnostics)

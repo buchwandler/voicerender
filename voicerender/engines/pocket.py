@@ -27,7 +27,7 @@ class PocketAdapter:
     id = "pocket"
     package = "pocketsynth"
     capabilities = EngineCapabilities(
-        supports_reference_audio=True,
+        supports_reference_audio=False,
         options=_ALLOWED,
         supports_synthesis_request=True,
     )
@@ -42,12 +42,12 @@ class PocketAdapter:
         unknown = set(binding.options) - _ALLOWED
         if unknown:
             raise ProfileError(f"Unsupported Pocket options: {sorted(unknown)}")
-        if not binding.reference_audio and not binding.voice:
-            raise ProfileError("Pocket requires a named voice or reference_audio")
+        if binding.reference_audio:
+            raise ProfileError("PocketSynth API v2 does not support reference-audio voices")
+        if not binding.voice:
+            raise ProfileError("Pocket requires a predefined voice")
         if binding.speaker is not None:
             raise ProfileError("Pocket does not support speaker selection")
-        if binding.reference_audio and not binding.reference_audio.is_file():
-            raise ProfileError(f"Reference audio missing: {binding.reference_audio}")
         if "native_speed" in binding.options:
             raise ProfileError("PocketSynth has no supported native speed control")
 
@@ -63,13 +63,17 @@ class PocketAdapter:
         opts = binding.options
         try:
             manager = pocketsynth.BundleAssetManager(
+                cache_dir=opts.get("cache_dir"),
+                catalog_path=opts.get("catalog_path"),
                 offline=bool(opts.get("offline", False))
             )
             bundle = manager.resolve_bundle(
                 binding.target_id, precision=opts.get("precision", "int8")
             )
             runtime = pocketsynth.PocketRuntime.from_resolved(
-                bundle, offline=bool(opts.get("offline", False))
+                bundle,
+                cache_dir=opts.get("cache_dir"),
+                offline=bool(opts.get("offline", False))
             )
             generation_args = {
                 key: opts[key]
@@ -140,8 +144,7 @@ def discover_voices(
             'Install optional runtime: pip install "voicerender[pocket]"'
         ) from exc
     try:
-        manager = pocketsynth.BundleAssetManager(offline=offline)
-        bundles = manager.list_bundles(language=language)
+        bundles = pocketsynth.discover_bundles(language=language, offline=offline)
         output = []
         for bundle in bundles:
             bundle_id = getattr(bundle, "id", None) or getattr(

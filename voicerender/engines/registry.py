@@ -74,7 +74,7 @@ _ENGINE_MODULES: dict[str, BuiltinEngineSpec] = {
         "pocketsynth",
         "voicerender.engines.pocketsynth",
         "PocketSynthEngineAdapter",
-        True,
+        False,
     ),
     "sopro": BuiltinEngineSpec(
         "soprosynth", "voicerender.engines.soprosynth", "SoproSynthEngineAdapter", True
