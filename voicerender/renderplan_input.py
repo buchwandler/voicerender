@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from enum import Enum
@@ -523,6 +524,10 @@ def _speech_tokens(
     return tuple(result)
 
 
+def _is_spaced_character_spelling(text: str) -> bool:
+    return re.fullmatch(r"[A-Z0-9](?: [A-Z0-9])+", text) is not None
+
+
 def _lower_controls(
     item: SpeechItem,
     adapter: Any,
@@ -533,6 +538,7 @@ def _lower_controls(
     capabilities = adapter.capabilities()
     overrides: list[PronunciationSpan] = []
     say_as: list[SayAsSpan] = []
+    say_as_ranges: list[tuple[int, int]] = []
     lowered: list[Mapping[str, Any]] = []
     deferred_emphasis_count = 0
     for control in item.controls:
@@ -613,6 +619,17 @@ def _lower_controls(
                 not capabilities.supports_say_as
                 or interpret_as not in capabilities.say_as_interpretations
             ):
+                if (
+                    adapter.id == "pocket"
+                    and interpret_as == "characters"
+                    and "format" not in params
+                    and "detail" not in params
+                    and _is_spaced_character_spelling(
+                        item.text[control.start : control.end]
+                    )
+                ):
+                    say_as_ranges.append((control.start, control.end))
+                    continue
                 raise UnsupportedSynthesisFeatureError(
                     f"Engine {adapter.id!r} does not support say_as={interpret_as!r}"
                 )
@@ -625,6 +642,7 @@ def _lower_controls(
                     detail=detail_value,
                 )
             )
+            say_as_ranges.append((control.start, control.end))
             continue
 
         if control.name == "emphasis":
@@ -673,8 +691,8 @@ def _lower_controls(
         )
 
     if any(
-        max(say_span.start, pronunciation.start) < min(say_span.end, pronunciation.end)
-        for say_span in say_as
+        max(start, pronunciation.start) < min(end, pronunciation.end)
+        for start, end in say_as_ranges
         for pronunciation in overrides
     ):
         raise UnsupportedSynthesisFeatureError(

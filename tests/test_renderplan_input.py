@@ -178,6 +178,14 @@ def _install(monkeypatch: pytest.MonkeyPatch) -> _Adapter:
     return adapter
 
 
+def _install_pocket_test_adapter(monkeypatch: pytest.MonkeyPatch) -> _Adapter:
+    adapter = _install(monkeypatch)
+    adapter.id = "pocket"
+    monkeypatch.setitem(_ADAPTERS, "pocket", adapter)
+    adapter.required_fields = ()
+    return adapter
+
+
 def _item(
     *,
     text: str = "  Hello, world!  ",
@@ -794,6 +802,74 @@ def test_say_as_control_lowers_to_typed_span_without_changing_text(
         ),
     )
     assert "renderplan_controls" not in request.options
+
+
+@pytest.mark.parametrize("surface", ["A R T", "1 2", "I D 2"])
+def test_pocketsynth_lowers_spaced_character_spelling_to_unchanged_text(
+    monkeypatch: pytest.MonkeyPatch, surface: str
+) -> None:
+    _install_pocket_test_adapter(monkeypatch)
+    text = f"Before {surface} after"
+    start = text.index(surface)
+    item = _item(
+        text=text,
+        binding_extra={"renderer": "pocket"},
+        controls=(
+            SpeechControl(
+                start,
+                start + len(surface),
+                "say_as",
+                {"interpret_as": "characters"},
+            ),
+        ),
+    )
+
+    request = speech_request_from_renderplan(item)
+
+    assert request.text == text
+    assert request.say_as == ()
+
+
+@pytest.mark.parametrize(
+    ("surface", "params"),
+    [
+        ("ART", {"interpret_as": "characters"}),
+        ("A  R", {"interpret_as": "characters"}),
+        ("A R T", {"interpret_as": "characters", "format": "spell-out"}),
+        ("A R T", {"interpret_as": "characters", "detail": "letters"}),
+        ("A R T", {"interpret_as": "date"}),
+    ],
+)
+def test_pocketsynth_rejects_non_spelled_character_controls(
+    monkeypatch: pytest.MonkeyPatch, surface: str, params: dict[str, Any]
+) -> None:
+    _install_pocket_test_adapter(monkeypatch)
+    item = _item(
+        text=surface,
+        binding_extra={"renderer": "pocket"},
+        controls=(SpeechControl(0, len(surface), "say_as", params),),
+    )
+
+    with pytest.raises(UnsupportedSynthesisFeatureError, match="does not support say_as"):
+        speech_request_from_renderplan(item)
+
+
+
+def test_pocketsynth_spelled_character_lowering_still_rejects_pronunciation_overlap(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _install_pocket_test_adapter(monkeypatch)
+    item = _item(
+        text="A R T",
+        binding_extra={"renderer": "pocket"},
+        controls=(
+            SpeechControl(0, 5, "pronunciation", {"phonemes": "ɑːɹ tiː"}),
+            SpeechControl(0, 5, "say_as", {"interpret_as": "characters"}),
+        ),
+    )
+
+    with pytest.raises(UnsupportedSynthesisFeatureError, match="say_as spans cannot overlap"):
+        speech_request_from_renderplan(item)
 
 
 def test_kitten_engine_accepts_character_spelling_controls(
