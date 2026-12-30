@@ -850,9 +850,10 @@ def test_pocketsynth_rejects_non_spelled_character_controls(
         controls=(SpeechControl(0, len(surface), "say_as", params),),
     )
 
-    with pytest.raises(UnsupportedSynthesisFeatureError, match="does not support say_as"):
+    with pytest.raises(
+        UnsupportedSynthesisFeatureError, match="does not support say_as"
+    ):
         speech_request_from_renderplan(item)
-
 
 
 def test_pocketsynth_spelled_character_lowering_still_rejects_pronunciation_overlap(
@@ -868,7 +869,9 @@ def test_pocketsynth_spelled_character_lowering_still_rejects_pronunciation_over
         ),
     )
 
-    with pytest.raises(UnsupportedSynthesisFeatureError, match="say_as spans cannot overlap"):
+    with pytest.raises(
+        UnsupportedSynthesisFeatureError, match="say_as spans cannot overlap"
+    ):
         speech_request_from_renderplan(item)
 
 

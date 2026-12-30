@@ -1,0 +1,26 @@
+schema: releaseledger.entry-batch.v1
+operation: create
+schema_version: 1
+object_type: release_entry_batch
+release_version: v0.2.22
+git_base_ref: 64583e829c4e327dbd86b127b4608e65f9d37704
+git_base_sha: 64583e829c4e327dbd86b127b4608e65f9d37704
+git_head_ref: 7c66ae765f3e50747796d68fa5159f583a0a803c
+git_head_sha: 7c66ae765f3e50747796d68fa5159f583a0a803c
+git_object_format: sha1
+include_merges: nontrivial
+entries:
+  - kind: added
+    summary: ""
+    status: draft
+    source_refs:
+      - git:7c66ae765f3e50747796d68fa5159f583a0a803c
+    paths:
+      - tests/test_renderplan_input.py
+      - voicerender/renderplan_input.py
+    sources:
+      - git:7c66ae765f3e50747796d68fa5159f583a0a803c
+    prs: []
+    issues: []
+    contributors:
+      - "@holgern"

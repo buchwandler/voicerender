@@ -1235,7 +1235,7 @@ name = "librt"
 version = "0.17.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "mypy-extensions" },
+    { name = "mypy-extensions", marker = "python_full_version < '3.15' or platform_python_implementation != 'PyPy'" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/ed/82/9b31a8cd0fe33fde43132f43d2dab766976afc0d3d0763ea6082c4385b22/librt-0.17.0.tar.gz", hash = "sha256:fd18d1f708f78577556a7d76505048b9e3ad6ff61b8d9c91616a5a3f1e6c770b", size = 240190, upload-time = "2026-11-19T14:10:49.327Z" }
 wheels = [
@@ -2099,7 +2099,7 @@ wheels = [
 
 [[package]]
 name = "onnxvoice"
-version = "0.2.18"
+version = "0.2.20"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "numpy", version = "2.2.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
@@ -2108,9 +2108,9 @@ dependencies = [
     { name = "platformdirs", version = "4.12.4", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
     { name = "platformdirs", version = "4.16.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/7b/86/fac51642c0111006f1e53cd3291ce9a09c61ed22a3574fa5b59bbcb0e6ef/onnxvoice-0.2.18.tar.gz", hash = "sha256:a9abe9c42d80e1abf194497e453fc42f473603bb0627ff9b91d4a6e255add05d", size = 2098796, upload-time = "2026-12-25T13:54:57.096Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/cf/6a/f5da9493b0a86e1421092876d5ced6b74cde96f8a7353f03f723aa850fcb/onnxvoice-0.2.20.tar.gz", hash = "sha256:62dcd743c4bc6ec2d3529738bc36c915956c7a448eddaade7668780d120a600d", size = 2418132, upload-time = "2026-12-29T16:30:36.082Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/4e/72/d10c0a7f68055d3743a56c65cd335845ab202fa6cf25f3deb510e2cb4dce/onnxvoice-0.2.18-py3-none-any.whl", hash = "sha256:3d2eaa3f75cd71d167a4060a7feea333aeec217cb6efd7353fee1c6427690c15", size = 344156, upload-time = "2026-12-25T13:54:55.67Z" },
+    { url = "https://files.pythonhosted.org/packages/1b/37/70843fc4740ab353978900dbfee3c60dc177ceab5ea14afaf09c6b7abc18/onnxvoice-0.2.20-py3-none-any.whl", hash = "sha256:690afee65658cdbbe9ca61fae421a75cd7ff0db1b77bd75dce2d5c081ad0abee", size = 349967, upload-time = "2026-12-29T16:30:34.932Z" },
 ]
 
 [package.optional-dependencies]
@@ -2246,7 +2246,7 @@ wheels = [
 
 [[package]]
 name = "pocketsynth"
-version = "0.2.6"
+version = "0.2.9"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "numpy", version = "2.2.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
@@ -2257,9 +2257,9 @@ dependencies = [
     { name = "sentencepiece" },
     { name = "voicefolio" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/6f/b8/1b1bb2401c4155e417f5f5a37c6b61c867d712640edc94faf3d90d7ad375/pocketsynth-0.2.6.tar.gz", hash = "sha256:16f5d315bcb6f64bce94e0e306c8eea252ecd0c4eeb76e928ef367a4db6479da", size = 264992, upload-time = "2026-10-14T15:32:20.776Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/ac/3f/b00d0dfa94313065af729729e8c5cdc4a8f3246f4e66b8293a0c9315afe3/pocketsynth-0.2.9.tar.gz", hash = "sha256:d203d52019170b8686d3288646e993898ffc662468cf9dae6c7cf3c5cfb3a180", size = 312750, upload-time = "2026-12-29T16:40:17.051Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/69/bd/1bec501f0a5745987260e442f3e1c3e47b7fa2f72e7a19bfac7882338aa0/pocketsynth-0.2.6-py3-none-any.whl", hash = "sha256:6a5f81742aec9555bfdf063b28ad9eb54c3772c2301bd9aed499a28331012657", size = 50095, upload-time = "2026-10-14T15:32:19.774Z" },
+    { url = "https://files.pythonhosted.org/packages/26/63/f6c5c8bd8f080d26af5d288d6cfad2d2be2052a3b6e6c3a2b09302bd5fce/pocketsynth-0.2.9-py3-none-any.whl", hash = "sha256:1b3f31045c1fc2e3eeaa54d955bdf6a81475e15d23bfacf44cca225779d0947e", size = 52378, upload-time = "2026-12-29T16:40:15.958Z" },
 ]
 
 [package.optional-dependencies]
@@ -3631,7 +3631,7 @@ requires-dist = [
     { name = "onnxvoice", specifier = ">=0.2.14,<0.3" },
     { name = "phononsynth", extras = ["cpu"], marker = "extra == 'phonon'", specifier = ">=0.1.2,<0.2" },
     { name = "pipersynth", marker = "extra == 'piper'", specifier = ">=0.2.5,<0.3" },
-    { name = "pocketsynth", extras = ["cpu"], marker = "extra == 'pocket'", specifier = ">=0.2.5,<0.3" },
+    { name = "pocketsynth", extras = ["cpu"], marker = "extra == 'pocket'", specifier = ">=0.2.8,<0.3" },
     { name = "pykokoro", marker = "extra == 'kokoro'", specifier = ">=0.10.14,<0.11" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=8" },
     { name = "qwen3synth", extras = ["cpu"], marker = "extra == 'qwen3'", specifier = ">=0.1.0,<0.2" },

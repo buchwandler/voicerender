@@ -1,0 +1,27 @@
+{
+  "candidate_count": 1,
+  "candidates": [
+    {
+      "additions": 96,
+      "deletions": 2,
+      "patch_file": "7c66ae765f3e50747796d68fa5159f583a0a803c.patch",
+      "patch_sha256": "df9387a0a77309d4483e4652037b8d53049e9ab28c303d7c34049b4c830c7399",
+      "paths": [
+        "tests/test_renderplan_input.py",
+        "voicerender/renderplan_input.py"
+      ],
+      "sha": "7c66ae765f3e50747796d68fa5159f583a0a803c",
+      "short_sha": "7c66ae7",
+      "source_ref": "git:7c66ae765f3e50747796d68fa5159f583a0a803c"
+    }
+  ],
+  "git_base_ref": "64583e829c4e327dbd86b127b4608e65f9d37704",
+  "git_base_sha": "64583e829c4e327dbd86b127b4608e65f9d37704",
+  "git_head_ref": "7c66ae765f3e50747796d68fa5159f583a0a803c",
+  "git_head_sha": "7c66ae765f3e50747796d68fa5159f583a0a803c",
+  "git_object_format": "sha1",
+  "include_merges": "nontrivial",
+  "object_type": "git_evidence_manifest",
+  "release_version": "v0.2.22",
+  "schema_version": 1
+}

@@ -1,0 +1,30 @@
+schema_version: 1
+object_type: commit_audit_sheet
+versioning:
+  schema_version: 1
+  revision: 1
+release_version: v0.2.22
+git_base_ref: v0.2.21
+git_base_sha: 64583e829c4e327dbd86b127b4608e65f9d37704
+git_head_ref: HEAD
+git_head_sha: 7c66ae765f3e50747796d68fa5159f583a0a803c
+git_range: 64583e829c4e327dbd86b127b4608e65f9d37704..7c66ae765f3e50747796d68fa5159f583a0a803c
+commit_count: 1
+rows:
+  - sha: 7c66ae765f3e50747796d68fa5159f583a0a803c
+    source_ref: git:7c66ae765f3e50747796d68fa5159f583a0a803c
+    short_sha: 7c66ae7
+    changed_paths:
+      - tests/test_renderplan_input.py
+      - voicerender/renderplan_input.py
+    stats:
+      files_changed: 2
+      insertions: 96
+      deletions: 2
+    inspected: false
+    inspected_paths: []
+    observed_behavior: ""
+    public_impact: unknown
+    decision: needs_review
+    stale: false
+    evidence_subject: "feat: fix pocket say so"
